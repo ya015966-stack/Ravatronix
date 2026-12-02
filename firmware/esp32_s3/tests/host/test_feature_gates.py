@@ -42,7 +42,7 @@ def test_apn_is_not_assumed_for_an_unconfirmed_sim_operator():
 def test_known_good_camera_boot_stays_enabled_but_unverified_services_stay_off():
     defaults = (ROOT / "sdkconfig.defaults").read_text()
     board = (ROOT / "components" / "board_config" / "include" / "board_config.h").read_text()
-    smoke = (ROOT / "docs" / "hardware-validation" / "2026-12-02-esp32s3-ov3660-smoke-test.md").read_text()
+    smoke = (ROOT.parents[3] / "docs" / "hardware-validation" / "2026-12-02-esp32s3-ov3660-smoke-test.md").read_text()
 
     assert "CONFIG_RAVA_ENABLE_CAMERA=y" in defaults
     assert "CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED=y" in defaults
