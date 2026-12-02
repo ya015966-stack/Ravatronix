@@ -139,3 +139,17 @@ def test_ppp_detect_recovery_confirms_command_mode_before_at_preflight():
     command_fallback = source.index("esp_modem_set_mode(s_dce, ESP_MODEM_MODE_COMMAND)", mode_check)
     assert detect < mode_check < command_fallback
     assert "if (detected_mode == ESP_MODEM_MODE_DATA)" in source
+
+
+def test_network_diagnostics_expose_ppp_ipv4_and_dns_without_opening_safety_gates():
+    header = (
+        ROOT / "components" / "network_service" / "include" / "network_service.h"
+    ).read_text()
+    source = NETWORK_SERVICE_SOURCE.read_text()
+    defaults = (ROOT / "sdkconfig.defaults").read_text()
+
+    assert "network_service_get_link_info" in header
+    assert "ipv4" in header and "dns_main" in header and "dns_backup" in header
+    assert "esp_netif_get_ip_info" in source
+    assert "esp_netif_get_dns_info" in source
+    assert "CONFIG_RAVA_ENABLE_CELLULAR=n" in defaults
