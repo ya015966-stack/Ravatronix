@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# Keep one firmware build active per branch; newer commits supersede older runs.
+concurrency:
+  group: ravatronix-firmware-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
