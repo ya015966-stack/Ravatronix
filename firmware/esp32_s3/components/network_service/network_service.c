@@ -6,6 +6,7 @@
 #include "esp_netif_ppp.h"
 #include "esp_event.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include "freertos/task.h"
@@ -16,8 +17,62 @@ static const char *TAG = "rava_network";
 static esp_modem_dce_t *s_dce;
 static esp_netif_t *s_ppp_netif;
 static EventGroupHandle_t s_events;
-static volatile network_service_state_t s_state = NETWORK_SERVICE_STOPPED;
+static bool s_ip_handler_registered;
+static bool s_ppp_handler_registered;
+static bool s_started;
+static bool s_starting;
+static portMUX_TYPE s_state_mux = portMUX_INITIALIZER_UNLOCKED;
+static network_service_state_t s_state = NETWORK_SERVICE_STOPPED;
+
 #define PPP_READY_BIT BIT0
+#define PPP_LOST_BIT  BIT1
+#define MODEM_RETRY_DELAY_MS 5000
+#define REGISTRATION_POLL_INTERVAL_MS 5000
+
+static void set_state(network_service_state_t state)
+{
+    portENTER_CRITICAL(&s_state_mux);
+    s_state = state;
+    portEXIT_CRITICAL(&s_state_mux);
+}
+
+static network_service_state_t get_state(void)
+{
+    network_service_state_t state;
+    portENTER_CRITICAL(&s_state_mux);
+    state = s_state;
+    portEXIT_CRITICAL(&s_state_mux);
+    return state;
+}
+
+/*
+ * This is only called while startup is still synchronous and before the
+ * supervisor task has been created. Once the supervisor starts, its DCE,
+ * netif, event group and handlers remain owned for the service lifetime.
+ */
+static void cleanup_resources(void)
+{
+    if (s_ip_handler_registered) {
+        (void)esp_event_handler_unregister(IP_EVENT, ESP_EVENT_ANY_ID, on_ip_event);
+        s_ip_handler_registered = false;
+    }
+    if (s_ppp_handler_registered) {
+        (void)esp_event_handler_unregister(NETIF_PPP_STATUS, ESP_EVENT_ANY_ID, on_ppp_changed);
+        s_ppp_handler_registered = false;
+    }
+    if (s_dce) {
+        esp_modem_destroy(s_dce);
+        s_dce = NULL;
+    }
+    if (s_ppp_netif) {
+        (void)esp_netif_destroy(s_ppp_netif);
+        s_ppp_netif = NULL;
+    }
+    if (s_events) {
+        vEventGroupDelete(s_events);
+        s_events = NULL;
+    }
+}
 
 static void on_ppp_changed(void *arg, esp_event_base_t base,
                            int32_t id, void *data)
@@ -32,85 +87,145 @@ static void on_ip_event(void *arg, esp_event_base_t base, int32_t id, void *data
 {
     (void)arg;
     (void)base;
+
     if (id == IP_EVENT_PPP_GOT_IP) {
         const ip_event_got_ip_t *event = (const ip_event_got_ip_t *)data;
         ESP_LOGI(TAG, "PPP acquired IPv4 address " IPSTR,
                  IP2STR(&event->ip_info.ip));
-        s_state = NETWORK_SERVICE_ONLINE;
+        set_state(NETWORK_SERVICE_ONLINE);
         if (s_events) {
+            xEventGroupClearBits(s_events, PPP_LOST_BIT);
             xEventGroupSetBits(s_events, PPP_READY_BIT);
         }
     } else if (id == IP_EVENT_PPP_LOST_IP) {
         ESP_LOGW(TAG, "PPP lost its IP address");
-        s_state = NETWORK_SERVICE_CONNECTING;
+        set_state(NETWORK_SERVICE_CONNECTING);
         if (s_events) {
             xEventGroupClearBits(s_events, PPP_READY_BIT);
+            xEventGroupSetBits(s_events, PPP_LOST_BIT);
         }
     }
 }
 
-static void modem_connect_task(void *arg)
+static void modem_supervisor_task(void *arg)
 {
     (void)arg;
-    s_state = NETWORK_SERVICE_CHECKING_SIM;
+    bool ppp_mode_may_be_active = false;
 
-    bool sim_ready = false;
-    esp_err_t err = esp_modem_read_pin(s_dce, &sim_ready);
-    if (err != ESP_OK || !sim_ready) {
-        ESP_LOGE(TAG, "SIM is not ready or requires a PIN; no PIN is logged or guessed");
-        s_state = NETWORK_SERVICE_FAILED;
-        vTaskDelete(NULL);
-        return;
-    }
-    ESP_LOGI(TAG, "SIM reports READY");
+    for (;;) {
+        esp_err_t err;
 
-    s_state = NETWORK_SERVICE_WAITING_FOR_NETWORK;
-    int registration = -1;
-    const TickType_t poll_delay = pdMS_TO_TICKS(5000);
-    const int max_attempts = (CONFIG_RAVA_MODEM_REGISTRATION_TIMEOUT_MS + 4999) / 5000;
-    bool registered = false;
-
-    for (int attempt = 0; attempt < max_attempts; ++attempt) {
-        err = esp_modem_get_network_registration_state(s_dce, &registration);
-        if (err == ESP_OK && (registration == 1 || registration == 5)) {
-            registered = true;
-            ESP_LOGI(TAG, "Cellular registration confirmed (home/roaming)");
-            break;
+        /*
+         * A failed PPP attempt or LOST_IP may leave the modem in data mode.
+         * Return to command mode before issuing SIM/registration AT commands.
+         */
+        if (ppp_mode_may_be_active) {
+            err = esp_modem_set_mode(s_dce, ESP_MODEM_MODE_COMMAND);
+            if (err != ESP_OK) {
+                ESP_LOGW(TAG, "Could not return modem to command mode: %s",
+                         esp_err_to_name(err));
+                set_state(NETWORK_SERVICE_FAILED);
+                vTaskDelay(pdMS_TO_TICKS(MODEM_RETRY_DELAY_MS));
+                continue;
+            }
+            ppp_mode_may_be_active = false;
         }
-        if (err == ESP_OK) {
-            ESP_LOGI(TAG, "Waiting for cellular registration; state=%d", registration);
-        } else {
-            ESP_LOGW(TAG, "Registration query failed: %s", esp_err_to_name(err));
+
+        set_state(NETWORK_SERVICE_CHECKING_SIM);
+        bool sim_ready = false;
+        err = esp_modem_read_pin(s_dce, &sim_ready);
+        if (err != ESP_OK || !sim_ready) {
+            ESP_LOGW(TAG, "SIM is not ready; retrying without logging or guessing a PIN");
+            set_state(NETWORK_SERVICE_FAILED);
+            vTaskDelay(pdMS_TO_TICKS(MODEM_RETRY_DELAY_MS));
+            continue;
         }
-        vTaskDelay(poll_delay);
-    }
 
-    if (!registered) {
-        ESP_LOGE(TAG, "Network registration timeout; PPP was not started");
-        s_state = NETWORK_SERVICE_FAILED;
-        vTaskDelete(NULL);
-        return;
-    }
+        set_state(NETWORK_SERVICE_WAITING_FOR_NETWORK);
+        int registration = -1;
+        bool registered = false;
+        const int64_t deadline_us =
+            esp_timer_get_time() +
+            ((int64_t)CONFIG_RAVA_MODEM_REGISTRATION_TIMEOUT_MS * 1000LL);
 
-    s_state = NETWORK_SERVICE_CONNECTING;
-    err = esp_modem_set_mode(s_dce, ESP_MODEM_MODE_DATA);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to enter PPP data mode: %s", esp_err_to_name(err));
-        s_state = NETWORK_SERVICE_FAILED;
-        vTaskDelete(NULL);
-        return;
-    }
+        while (esp_timer_get_time() < deadline_us) {
+            err = esp_modem_get_network_registration_state(s_dce, &registration);
+            if (err == ESP_OK &&
+                (registration == 1 || registration == 5) &&
+                esp_timer_get_time() <= deadline_us) {
+                registered = true;
+                ESP_LOGI(TAG, "Cellular registration confirmed (home/roaming)");
+                break;
+            }
 
-    ESP_LOGI(TAG, "PPP data mode started; waiting for IP event");
-    EventBits_t bits = xEventGroupWaitBits(
-        s_events, PPP_READY_BIT, pdFALSE, pdTRUE,
-        pdMS_TO_TICKS(CONFIG_RAVA_MODEM_PPP_IP_TIMEOUT_MS));
+            if (err == ESP_OK) {
+                ESP_LOGI(TAG, "Waiting for cellular registration; state=%d", registration);
+            } else {
+                ESP_LOGW(TAG, "Registration query failed: %s", esp_err_to_name(err));
+            }
 
-    if ((bits & PPP_READY_BIT) == 0) {
-        ESP_LOGE(TAG, "PPP did not acquire an IP address before timeout");
-        s_state = NETWORK_SERVICE_FAILED;
+            int64_t remaining_us = deadline_us - esp_timer_get_time();
+            if (remaining_us <= 0) {
+                break;
+            }
+            uint32_t delay_ms = (uint32_t)(remaining_us / 1000LL);
+            if (delay_ms > REGISTRATION_POLL_INTERVAL_MS) {
+                delay_ms = REGISTRATION_POLL_INTERVAL_MS;
+            }
+            if (delay_ms == 0) {
+                delay_ms = 1;
+            }
+            TickType_t delay_ticks = pdMS_TO_TICKS(delay_ms);
+            if (delay_ticks == 0) {
+                delay_ticks = 1;
+            }
+            vTaskDelay(delay_ticks);
+        }
+
+        if (!registered) {
+            ESP_LOGW(TAG, "Cellular registration deadline expired; retrying");
+            set_state(NETWORK_SERVICE_FAILED);
+            vTaskDelay(pdMS_TO_TICKS(MODEM_RETRY_DELAY_MS));
+            continue;
+        }
+
+        xEventGroupClearBits(s_events, PPP_READY_BIT | PPP_LOST_BIT);
+        set_state(NETWORK_SERVICE_CONNECTING);
+
+        /* Mark mode as possibly active before the call, including error returns. */
+        ppp_mode_may_be_active = true;
+        err = esp_modem_set_mode(s_dce, ESP_MODEM_MODE_DATA);
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "Could not enter PPP data mode: %s", esp_err_to_name(err));
+            set_state(NETWORK_SERVICE_FAILED);
+            vTaskDelay(pdMS_TO_TICKS(MODEM_RETRY_DELAY_MS));
+            continue;
+        }
+
+        ESP_LOGI(TAG, "PPP data mode started; waiting for IP or disconnect event");
+        EventBits_t bits = xEventGroupWaitBits(
+            s_events,
+            PPP_READY_BIT | PPP_LOST_BIT,
+            pdFALSE,
+            pdFALSE,
+            pdMS_TO_TICKS(CONFIG_RAVA_MODEM_PPP_IP_TIMEOUT_MS));
+
+        if ((bits & PPP_READY_BIT) == 0) {
+            ESP_LOGW(TAG, "PPP did not acquire an IP address; restarting connection sequence");
+            set_state(NETWORK_SERVICE_FAILED);
+            vTaskDelay(pdMS_TO_TICKS(MODEM_RETRY_DELAY_MS));
+            continue;
+        }
+
+        set_state(NETWORK_SERVICE_ONLINE);
+        ESP_LOGI(TAG, "Cellular PPP link is online; monitoring for IP loss");
+        bits = xEventGroupWaitBits(
+            s_events, PPP_LOST_BIT, pdFALSE, pdFALSE, portMAX_DELAY);
+
+        if ((bits & PPP_LOST_BIT) != 0) {
+            ESP_LOGW(TAG, "PPP disconnect observed; reconnect sequence will start");
+        }
     }
-    vTaskDelete(NULL);
 }
 #endif
 
@@ -120,39 +235,46 @@ esp_err_t network_service_start(void)
     ESP_LOGW(TAG, "modem startup blocked: cellular feature or electrical gate is disabled");
     return ESP_ERR_INVALID_STATE;
 #else
-    if (s_dce) {
-        return s_state == NETWORK_SERVICE_FAILED ? ESP_ERR_INVALID_STATE : ESP_OK;
+    portENTER_CRITICAL(&s_state_mux);
+    if (s_started) {
+        portEXIT_CRITICAL(&s_state_mux);
+        return ESP_OK;
     }
-    if (CONFIG_RAVA_MODEM_APN[0] == '\0') {
-        ESP_LOGE(TAG, "cellular APN is not configured");
+    if (s_starting) {
+        portEXIT_CRITICAL(&s_state_mux);
         return ESP_ERR_INVALID_STATE;
     }
+    s_starting = true;
+    s_state = NETWORK_SERVICE_STARTING;
+    portEXIT_CRITICAL(&s_state_mux);
 
-    esp_err_t err = esp_netif_init();
+    esp_err_t err = ESP_OK;
+    if (CONFIG_RAVA_MODEM_APN[0] == '\0') {
+        ESP_LOGE(TAG, "cellular APN is not configured");
+        err = ESP_ERR_INVALID_STATE;
+        goto fail;
+    }
+
+    err = esp_netif_init();
     if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) {
-        return err;
+        goto fail;
     }
     err = esp_event_loop_create_default();
     if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) {
-        return err;
-    }
-    err = esp_event_handler_register(IP_EVENT, ESP_EVENT_ANY_ID, on_ip_event, NULL);
-    if (err != ESP_OK) {
-        return err;
-    }
-    err = esp_event_handler_register(NETIF_PPP_STATUS, ESP_EVENT_ANY_ID, on_ppp_changed, NULL);
-    if (err != ESP_OK) {
-        return err;
+        goto fail;
     }
 
     const esp_netif_config_t netif_cfg = ESP_NETIF_DEFAULT_PPP();
     s_ppp_netif = esp_netif_new(&netif_cfg);
     if (!s_ppp_netif) {
-        return ESP_ERR_NO_MEM;
+        err = ESP_ERR_NO_MEM;
+        goto fail;
     }
+
     s_events = xEventGroupCreate();
     if (!s_events) {
-        return ESP_ERR_NO_MEM;
+        err = ESP_ERR_NO_MEM;
+        goto fail;
     }
 
     esp_modem_dte_config_t dte = ESP_MODEM_DTE_DEFAULT_CONFIG();
@@ -169,25 +291,51 @@ esp_err_t network_service_start(void)
     s_dce = esp_modem_new(&dte, &dce_cfg, s_ppp_netif);
     if (!s_dce) {
         ESP_LOGE(TAG, "Could not create UART modem DCE");
-        s_state = NETWORK_SERVICE_FAILED;
-        return ESP_FAIL;
+        err = ESP_FAIL;
+        goto fail;
     }
 
-    s_state = NETWORK_SERVICE_STARTING;
-    if (xTaskCreate(modem_connect_task, "rava_modem_connect", 5120, NULL, 5, NULL) != pdPASS) {
-        ESP_LOGE(TAG, "Could not create modem connection task");
-        s_state = NETWORK_SERVICE_FAILED;
-        return ESP_ERR_NO_MEM;
+    err = esp_event_handler_register(IP_EVENT, ESP_EVENT_ANY_ID, on_ip_event, NULL);
+    if (err != ESP_OK) {
+        goto fail;
     }
-    ESP_LOGI(TAG, "A7670E UART service initialized; registration and PPP run asynchronously");
+    s_ip_handler_registered = true;
+
+    err = esp_event_handler_register(NETIF_PPP_STATUS, ESP_EVENT_ANY_ID, on_ppp_changed, NULL);
+    if (err != ESP_OK) {
+        goto fail;
+    }
+    s_ppp_handler_registered = true;
+
+    if (xTaskCreate(modem_supervisor_task, "rava_modem_supervisor",
+                    6144, NULL, 5, NULL) != pdPASS) {
+        ESP_LOGE(TAG, "Could not create modem supervisor task");
+        err = ESP_ERR_NO_MEM;
+        goto fail;
+    }
+
+    portENTER_CRITICAL(&s_state_mux);
+    s_started = true;
+    s_starting = false;
+    portEXIT_CRITICAL(&s_state_mux);
+
+    ESP_LOGI(TAG, "A7670E supervisor started; registration and PPP recovery run asynchronously");
     return ESP_OK;
+
+fail:
+    cleanup_resources();
+    portENTER_CRITICAL(&s_state_mux);
+    s_starting = false;
+    s_state = NETWORK_SERVICE_FAILED;
+    portEXIT_CRITICAL(&s_state_mux);
+    return err;
 #endif
 }
 
 bool network_service_is_ready(void)
 {
 #if CONFIG_RAVA_ENABLE_CELLULAR && CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED
-    return s_events && s_state == NETWORK_SERVICE_ONLINE &&
+    return s_events && get_state() == NETWORK_SERVICE_ONLINE &&
            (xEventGroupGetBits(s_events) & PPP_READY_BIT) != 0;
 #else
     return false;
@@ -197,7 +345,7 @@ bool network_service_is_ready(void)
 network_service_state_t network_service_get_state(void)
 {
 #if CONFIG_RAVA_ENABLE_CELLULAR && CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED
-    return s_state;
+    return get_state();
 #else
     return NETWORK_SERVICE_STOPPED;
 #endif
