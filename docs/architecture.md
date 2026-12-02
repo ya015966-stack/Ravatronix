@@ -36,3 +36,12 @@ TrailCamHub was reviewed as a possible reference. It is not a drop-in backend fo
 - Do not commit SIM PINs, Wi-Fi passwords, API keys, tokens, or private certificates.
 - Do not expose an unauthenticated camera or control endpoint to the internet.
 - This document is a plan, not a claim that the firmware or hardware has already been tested.
+
+
+## Hardware validation update — 2026-12-02
+
+The first physical-board smoke test of the normal integrated firmware has now passed for initial boot and camera capture. The application reported revision `492e7c6`; the 8 MB PSRAM self-test passed; the OV3660 was identified by PID `0x3660`, initialized, and produced one 640×480 JPEG snapshot (7,127 bytes).
+
+This validates only the initial local camera path. Repeated-capture stability, sustained uptime, audio, A7670E/Rightel connectivity, HTTPS backend upload, and remote monitoring remain untested. The normal profile continues to disable audio and cellular. See the detailed evidence and limitations in [the 2026-12-02 hardware smoke-test report](hardware-validation/2026-12-02-esp32s3-ov3660-smoke-test.md).
+
+The report also preserves the observed `ov3640: Mismatch PID=0x3660` diagnostic and a later `POWERON` boot banner without assigning an unsupported cause. This document's architecture remains a target design; the successful smoke test does not imply that the full end-to-end system is complete.
