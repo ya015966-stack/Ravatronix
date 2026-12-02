@@ -26,6 +26,53 @@ static const char *TAG = "ravatronix";
 static void camera_monitor_task(void *arg)
 {
     (void)arg;
+#if CONFIG_RAVA_CAMERA_STRESS_TEST
+    const uint32_t attempts = CONFIG_RAVA_CAMERA_STRESS_COUNT;
+    uint32_t succeeded = 0;
+    uint32_t failed = 0;
+    size_t min_heap = (size_t)-1;
+    size_t min_psram = (size_t)-1;
+
+    ESP_LOGI("rava_camera",
+             "bounded camera stability test started: attempts=%u interval_ms=%u",
+             (unsigned)attempts, (unsigned)CONFIG_RAVA_CAMERA_STRESS_INTERVAL_MS);
+
+    for (uint32_t attempt = 1; attempt <= attempts; ++attempt) {
+        camera_frame_t frame = {0};
+        esp_err_t err = camera_service_capture_jpeg(&frame);
+
+        if (err == ESP_OK) {
+            ++succeeded;
+            ESP_LOGI("rava_camera", "capture %u/%u PASS %ux%u %u bytes",
+                     (unsigned)attempt, (unsigned)attempts,
+                     frame.width, frame.height, (unsigned)frame.length);
+            camera_service_release(&frame);
+        } else {
+            ++failed;
+            ESP_LOGW("rava_camera", "capture %u/%u FAIL: %s",
+                     (unsigned)attempt, (unsigned)attempts, esp_err_to_name(err));
+        }
+
+        const size_t heap_free = esp_get_free_heap_size();
+        const size_t psram_free = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+        if (heap_free < min_heap) min_heap = heap_free;
+        if (psram_free < min_psram) min_psram = psram_free;
+
+        ESP_LOGI("rava_camera",
+                 "capture %u/%u memory heap_free=%u psram_free=%u",
+                 (unsigned)attempt, (unsigned)attempts,
+                 (unsigned)heap_free, (unsigned)psram_free);
+
+        if (attempt < attempts) {
+            vTaskDelay(pdMS_TO_TICKS(CONFIG_RAVA_CAMERA_STRESS_INTERVAL_MS));
+        }
+    }
+
+    ESP_LOGI("rava_camera",
+             "camera stability test complete: attempts=%u passed=%u failed=%u min_heap=%u min_psram=%u",
+             (unsigned)attempts, (unsigned)succeeded, (unsigned)failed,
+             (unsigned)min_heap, (unsigned)min_psram);
+#else
     camera_frame_t frame = {0};
     esp_err_t err = camera_service_capture_jpeg(&frame);
     if (err == ESP_OK) {
@@ -35,6 +82,7 @@ static void camera_monitor_task(void *arg)
     } else {
         ESP_LOGW("rava_camera", "initial capture: %s", esp_err_to_name(err));
     }
+#endif
     vTaskDelete(NULL);
 }
 #endif
