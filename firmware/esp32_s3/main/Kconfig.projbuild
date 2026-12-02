@@ -42,6 +42,18 @@ menu "Ravatronix firmware"
             Leave blank until the SIM operator and APN are confirmed.
             Never put SIM PINs or private credentials here.
 
+    config RAVA_MODEM_REGISTRATION_TIMEOUT_MS
+        int "Cellular registration timeout (ms)"
+        range 10000 300000
+        default 90000
+        depends on RAVA_ENABLE_CELLULAR
+
+    config RAVA_MODEM_PPP_IP_TIMEOUT_MS
+        int "PPP IP acquisition timeout (ms)"
+        range 10000 300000
+        default 90000
+        depends on RAVA_ENABLE_CELLULAR
+
     config RAVA_BACKEND_URL
         string "Backend HTTPS endpoint"
         default ""
