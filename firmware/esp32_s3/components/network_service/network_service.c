@@ -87,6 +87,22 @@ static void on_ppp_changed(void *arg, esp_event_base_t base,
     (void)arg;
     (void)base;
     (void)data;
+
+    /*
+     * PPP phase events are informational. Non-zero PPP error events must
+     * wake the supervisor even when lwIP does not emit LOST_IP (for example,
+     * peer-dead or LCP/protocol failures).
+     */
+    if (id < NETIF_PP_PHASE_OFFSET && id != NETIF_PPP_ERRORNONE) {
+        ESP_LOGW(TAG, "PPP error event=%ld; scheduling reconnect", (long)id);
+        set_state(NETWORK_SERVICE_CONNECTING);
+        if (s_events) {
+            xEventGroupClearBits(s_events, PPP_READY_BIT);
+            xEventGroupSetBits(s_events, PPP_LOST_BIT);
+        }
+        return;
+    }
+
     ESP_LOGI(TAG, "PPP status event=%ld", (long)id);
 }
 
