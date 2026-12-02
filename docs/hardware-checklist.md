@@ -45,3 +45,16 @@
 - A carrier-board listing/manual for a different A7670E carrier can advertise 3.3 V TTL UART, demonstrating that carrier boards may include level conversion. That does not establish that this user's board includes it. No matching schematic or exact manufacturer/revision has yet been identified for the recorded DTR/NET/3.8EN/5–12V board.
 - Previously reported successful AT-command exchange is evidence that UART communication worked in that earlier setup; it does not identify the logic voltage, prove level-shifter protection, or establish safe operation across all power states.
 - **Decision:** retain the cellular and electrical-confirmation gates disabled in the normal firmware. Do not change UART wiring or flash a modem-enabled build based only on generic A7670 documentation. The remaining hardware evidence needed is the exact PCB/module marking or a legible view of both PCB sides/components/schematic, especially the UART level-shifter and regulator path. The owner has already supplied a prior board photo; do not request it again unless the existing image becomes available for direct inspection and proves unreadable.
+
+
+## Software-only network diagnostics and staged acceptance plan (2026-12-02)
+
+- [x] Add a read-only PPP link snapshot API exposing IPv4 address, gateway, netmask, and best-effort primary/backup DNS addresses.
+- [ ] Verify on the actual board that PPP obtains a non-zero IPv4 address and that the reported DNS entries are plausible. A populated DNS field alone does not prove name resolution.
+- [ ] Run a bounded DNS lookup for the configured backend hostname and record success/failure plus elapsed time; do not log SIM identifiers, tokens, or private host credentials.
+- [ ] Run an HTTPS request using the ESP certificate bundle with hostname verification enabled. Record TLS result, HTTP status, and bounded timeout; do not bypass certificate validation.
+- [ ] Test the backend snapshot POST with a small JPEG and a short-lived runtime token. Confirm the server response and reject non-2xx status codes.
+- [ ] Disconnect/reconnect the data session under controlled conditions and verify the supervisor returns to ONLINE, IPv4/DNS are refreshed, and a subsequent HTTPS request succeeds.
+- [ ] Run camera capture independently before attempting remote upload; record frame dimensions/length and camera errors such as FB-OVF separately from network failures.
+
+**Acceptance boundaries:** host tests and CI compilation verify software contracts only. DNS, TLS, HTTP, camera upload, and reconnect acceptance require the exact carrier-board electrical gate to be cleared and tests on the physical board. The normal flash profile remains cellular-disabled.
