@@ -130,3 +130,12 @@ def test_ppp_recovery_falls_back_through_undefined_and_detect_modes():
     source = NETWORK_SERVICE_SOURCE.read_text()
     assert "esp_modem_set_mode(s_dce, ESP_MODEM_MODE_UNDEF)" in source
     assert "esp_modem_set_mode(s_dce, ESP_MODEM_MODE_DETECT)" in source
+
+
+def test_ppp_detect_recovery_confirms_command_mode_before_at_preflight():
+    source = NETWORK_SERVICE_SOURCE.read_text()
+    detect = source.index("esp_modem_set_mode(s_dce, ESP_MODEM_MODE_DETECT)")
+    mode_check = source.index("esp_modem_get_mode(s_dce)", detect)
+    command_fallback = source.index("esp_modem_set_mode(s_dce, ESP_MODEM_MODE_COMMAND)", mode_check)
+    assert detect < mode_check < command_fallback
+    assert "if (detected_mode == ESP_MODEM_MODE_DATA)" in source
