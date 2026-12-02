@@ -5,10 +5,12 @@ on:
   push:
     paths:
       - "firmware/esp32_s3/**"
+      - "tests/host/**"
       - ".github/workflows/compile-cellular-ci.yml"
   pull_request:
     paths:
       - "firmware/esp32_s3/**"
+      - "tests/host/**"
       - ".github/workflows/compile-cellular-ci.yml"
 
 permissions:
