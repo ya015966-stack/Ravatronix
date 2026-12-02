@@ -1,4 +1,5 @@
 #include "sdkconfig.h"
+#include <stdint.h>
 #include "network_service.h"
 #include "board_config.h"
 #include "esp_modem_api.h"
@@ -30,6 +31,7 @@ static void on_ip_event(void *arg, esp_event_base_t base, int32_t id, void *data
 #define PPP_READY_BIT BIT0
 #define PPP_LOST_BIT  BIT1
 #define MODEM_RETRY_DELAY_MS 5000
+#define MODEM_MAX_RETRY_DELAY_MS 60000
 #define REGISTRATION_POLL_INTERVAL_MS 5000
 
 static void set_state(network_service_state_t state)
@@ -110,10 +112,28 @@ static void on_ip_event(void *arg, esp_event_base_t base, int32_t id, void *data
     }
 }
 
+
+static void retry_backoff_wait(uint32_t *delay_ms)
+{
+    uint32_t current_ms = *delay_ms;
+    if (current_ms < MODEM_RETRY_DELAY_MS) {
+        current_ms = MODEM_RETRY_DELAY_MS;
+    }
+
+    vTaskDelay(pdMS_TO_TICKS(current_ms));
+
+    if (current_ms >= (MODEM_MAX_RETRY_DELAY_MS / 2U)) {
+        *delay_ms = MODEM_MAX_RETRY_DELAY_MS;
+    } else {
+        *delay_ms = current_ms * 2U;
+    }
+}
+
 static void modem_supervisor_task(void *arg)
 {
     (void)arg;
     bool ppp_mode_may_be_active = false;
+    uint32_t retry_delay_ms = MODEM_RETRY_DELAY_MS;
 
     for (;;) {
         esp_err_t err;
@@ -125,11 +145,19 @@ static void modem_supervisor_task(void *arg)
         if (ppp_mode_may_be_active) {
             err = esp_modem_set_mode(s_dce, ESP_MODEM_MODE_COMMAND);
             if (err != ESP_OK) {
-                ESP_LOGW(TAG, "Could not return modem to command mode: %s",
+                ESP_LOGW(TAG, "Could not return modem to command mode: %s; trying mode recovery",
                          esp_err_to_name(err));
-                set_state(NETWORK_SERVICE_FAILED);
-                vTaskDelay(pdMS_TO_TICKS(MODEM_RETRY_DELAY_MS));
-                continue;
+                err = esp_modem_set_mode(s_dce, ESP_MODEM_MODE_UNDEF);
+                if (err == ESP_OK) {
+                    err = esp_modem_set_mode(s_dce, ESP_MODEM_MODE_DETECT);
+                }
+                if (err != ESP_OK) {
+                    ESP_LOGW(TAG, "Modem mode recovery failed: %s", esp_err_to_name(err));
+                    set_state(NETWORK_SERVICE_FAILED);
+                    retry_backoff_wait(&retry_delay_ms);
+                    continue;
+                }
+                ESP_LOGI(TAG, "Modem mode recovered through UNDEF/DETECT");
             }
             ppp_mode_may_be_active = false;
         }
@@ -140,7 +168,7 @@ static void modem_supervisor_task(void *arg)
         if (err != ESP_OK || !sim_ready) {
             ESP_LOGW(TAG, "SIM is not ready; retrying without logging or guessing a PIN");
             set_state(NETWORK_SERVICE_FAILED);
-            vTaskDelay(pdMS_TO_TICKS(MODEM_RETRY_DELAY_MS));
+            retry_backoff_wait(&retry_delay_ms);
             continue;
         }
 
@@ -188,7 +216,7 @@ static void modem_supervisor_task(void *arg)
         if (!registered) {
             ESP_LOGW(TAG, "Cellular registration deadline expired; retrying");
             set_state(NETWORK_SERVICE_FAILED);
-            vTaskDelay(pdMS_TO_TICKS(MODEM_RETRY_DELAY_MS));
+            retry_backoff_wait(&retry_delay_ms);
             continue;
         }
 
@@ -201,7 +229,7 @@ static void modem_supervisor_task(void *arg)
         if (err != ESP_OK) {
             ESP_LOGW(TAG, "Could not enter PPP data mode: %s", esp_err_to_name(err));
             set_state(NETWORK_SERVICE_FAILED);
-            vTaskDelay(pdMS_TO_TICKS(MODEM_RETRY_DELAY_MS));
+            retry_backoff_wait(&retry_delay_ms);
             continue;
         }
 
@@ -216,17 +244,19 @@ static void modem_supervisor_task(void *arg)
         if ((bits & PPP_READY_BIT) == 0) {
             ESP_LOGW(TAG, "PPP did not acquire an IP address; restarting connection sequence");
             set_state(NETWORK_SERVICE_FAILED);
-            vTaskDelay(pdMS_TO_TICKS(MODEM_RETRY_DELAY_MS));
+            retry_backoff_wait(&retry_delay_ms);
             continue;
         }
 
         set_state(NETWORK_SERVICE_ONLINE);
+        retry_delay_ms = MODEM_RETRY_DELAY_MS;
         ESP_LOGI(TAG, "Cellular PPP link is online; monitoring for IP loss");
         bits = xEventGroupWaitBits(
             s_events, PPP_LOST_BIT, pdFALSE, pdFALSE, portMAX_DELAY);
 
         if ((bits & PPP_LOST_BIT) != 0) {
             ESP_LOGW(TAG, "PPP disconnect observed; reconnect sequence will start");
+            retry_backoff_wait(&retry_delay_ms);
         }
     }
 }
