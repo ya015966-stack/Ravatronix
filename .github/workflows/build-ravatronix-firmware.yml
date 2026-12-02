@@ -52,6 +52,66 @@ jobs:
               idf.py build
               python -m esptool --chip esp32s3 merge_bin -o build/Ravatronix_ESP32S3_N16R8.bin -f raw --flash_mode dio --flash_freq 40m --flash_size 16MB 0x0 build/bootloader/bootloader.bin 0x8000 build/partition_table/partition-table.bin 0x10000 build/ravatronix_firmware.bin
               test -s build/Ravatronix_ESP32S3_N16R8.bin
+
+              echo "=== Create NVS-preserving flash-parts package ==="
+              python - <<'PY'
+              from pathlib import Path
+              import hashlib
+              import zipfile
+
+              build = Path("build")
+              parts = build / "flash-parts"
+              parts.mkdir(parents=True, exist_ok=True)
+              source_files = {
+                  "bootloader.bin": build / "bootloader" / "bootloader.bin",
+                  "partition-table.bin": build / "partition_table" / "partition-table.bin",
+                  "ravatronix_firmware.bin": build / "ravatronix_firmware.bin",
+              }
+              for name, source in source_files.items():
+                  data = source.read_bytes()
+                  if not data:
+                      raise SystemExit(f"missing/empty flash component: {source}")
+                  (parts / name).write_bytes(data)
+
+              instructions = """RAVATRONIX ESP32-S3-N16R8 — NVS-PRESERVING FLASH PARTS
+              ESP-IDF: v5.3.2
+              Target: ESP32-S3
+              Flash: 16 MB, DIO, 40 MHz
+
+              Write these three files at exactly these offsets:
+              0x0000  bootloader.bin
+              0x8000  partition-table.bin
+              0x10000 ravatronix_firmware.bin
+
+              The files are separate so the NVS partition (0x9000–0xEFFF),
+              PHY-init partition (0xF000–0xFFFF), and storage partition
+              (starting 0x510000) are not overwritten by 0xFF padding.
+
+              Do not use erase_flash or full-chip erase.
+              Confirm the target is ESP32-S3-N16R8 before writing.
+              Normal profile: OV3660 initial capture enabled; camera stress
+              loop disabled; audio disabled; cellular/A7670E disabled.
+
+              Equivalent esptool command:
+              python -m esptool --chip esp32s3 --before default_reset --after hard_reset write_flash --flash_mode dio --flash_freq 40m --flash_size 16MB 0x0 bootloader.bin 0x8000 partition-table.bin 0x10000 ravatronix_firmware.bin
+              """
+              (parts / "FLASH-INSTRUCTIONS.txt").write_text(instructions)
+              checksum_lines = []
+              for item in sorted(parts.iterdir()):
+                  checksum_lines.append(
+                      f"{hashlib.sha256(item.read_bytes()).hexdigest()}  {item.name}"
+                  )
+              (parts / "SHA256SUMS.txt").write_text("\\n".join(checksum_lines) + "\\n")
+
+              package = build / "Ravatronix-ESP32S3-N16R8-Flash-Parts.zip"
+              with zipfile.ZipFile(package, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                  for item in sorted(parts.iterdir()):
+                      archive.write(item, arcname=item.name)
+              print(f"FLASH_PARTS_PACKAGE={package}")
+              print(f"FLASH_PARTS_SHA256={hashlib.sha256(package.read_bytes()).hexdigest()}")
+              PY
+
+              test -s build/Ravatronix-ESP32S3-N16R8-Flash-Parts.zip
               echo "BUILD_RESULT=SUCCESS"
               echo "Finished: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
             } 2>&1 | tee build-report.log
@@ -69,8 +129,17 @@ jobs:
         if: steps.build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: Ravatronix-ESP32S3-N16R8-Integrated
+          name: Ravatronix-ESP32S3-N16R8-Merged-RAW-OVERWRITES-NVS
           path: firmware/esp32_s3/build/Ravatronix_ESP32S3_N16R8.bin
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload NVS-preserving flash-parts package
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ravatronix-ESP32S3-N16R8-Flash-Parts
+          path: firmware/esp32_s3/build/Ravatronix-ESP32S3-N16R8-Flash-Parts.zip
           if-no-files-found: error
           retention-days: 14
 
