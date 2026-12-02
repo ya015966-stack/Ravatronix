@@ -61,7 +61,7 @@ def test_managed_dependencies_are_declared_in_their_component_manifests():
 def test_cellular_ci_profile_compiles_gated_code_without_changing_flash_defaults():
     normal_defaults = (ROOT / "sdkconfig.defaults").read_text()
     ci_defaults = (ROOT / "sdkconfig.ci-cellular").read_text()
-    workflow = (ROOT.parents[2] / ".github" / "workflows" / "compile-cellular-ci.yml").read_text()
+    workflow = (ROOT.parents[1] / ".github" / "workflows" / "compile-cellular-ci.yml").read_text()
 
     assert "CONFIG_RAVA_ENABLE_CELLULAR=n" in normal_defaults
     assert "CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED" not in normal_defaults
