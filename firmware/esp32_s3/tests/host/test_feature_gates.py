@@ -153,3 +153,21 @@ def test_network_diagnostics_expose_ppp_ipv4_and_dns_without_opening_safety_gate
     assert "esp_netif_get_ip_info" in source
     assert "esp_netif_get_dns_info" in source
     assert "CONFIG_RAVA_ENABLE_CELLULAR=n" in defaults
+
+
+def test_backend_upload_rejects_non_success_http_status():
+    source = (
+        ROOT / "components" / "backend_client" / "backend_client.c"
+    ).read_text()
+    assert "*http_status = esp_http_client_get_status_code(client);" in source
+    assert "if (*http_status < 200 || *http_status >= 300)" in source
+    assert "return ESP_FAIL;" in source
+
+
+def test_backend_upload_handles_partial_http_body_writes():
+    source = (
+        ROOT / "components" / "backend_client" / "backend_client.c"
+    ).read_text()
+    assert "size_t total_written = 0;" in source
+    assert "while (total_written < frame->length)" in source
+    assert "esp_http_client_write(client" in source
