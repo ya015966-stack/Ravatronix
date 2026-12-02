@@ -43,8 +43,8 @@ jobs:
               python -m pytest tests/host -q
               idf.py reconfigure
               echo "=== Effective RAVA configuration ==="
-              grep "^# CONFIG_RAVA_ENABLE_CAMERA is not set$" sdkconfig
-              ! grep -q "^CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED=y$" sdkconfig
+              grep "^CONFIG_RAVA_ENABLE_CAMERA=y$" sdkconfig
+              grep "^CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED=y$" sdkconfig
               ! grep -q "^CONFIG_RAVA_CAMERA_STRESS_TEST=y$" sdkconfig
               grep "^# CONFIG_RAVA_ENABLE_AUDIO is not set$" sdkconfig
               grep "^# CONFIG_RAVA_ENABLE_CELLULAR is not set$" sdkconfig
