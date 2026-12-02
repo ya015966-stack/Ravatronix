@@ -199,9 +199,14 @@ def test_ppp_error_status_events_wake_supervisor_for_recovery():
 
 def test_normal_build_publishes_separate_nvs_preserving_flash_parts():
     workflow = (ROOT.parents[1] / ".github" / "workflows" / "build-ravatronix-firmware.yml").read_text()
+    packager = ROOT / "tools" / "package_flash_parts.py"
+    assert packager.is_file()
     assert "Ravatronix-ESP32S3-N16R8-Flash-Parts" in workflow
-    assert "bootloader.bin" in workflow
-    assert "partition-table.bin" in workflow
-    assert "ravatronix_firmware.bin" in workflow
-    assert "0x8000 partition-table.bin 0x10000 ravatronix_firmware.bin" in workflow
-    assert "Do not use erase_flash or full-chip erase." in workflow
+    assert "tools/package_flash_parts.py --build-dir build" in workflow
+    source = packager.read_text()
+    assert "bootloader.bin" in source
+    assert "partition-table.bin" in source
+    assert "ravatronix_firmware.bin" in source
+    assert "0x8000  partition-table.bin" in source
+    assert "0x10000 ravatronix_firmware.bin" in source
+    assert "Do not use erase_flash or full-chip erase." in source
