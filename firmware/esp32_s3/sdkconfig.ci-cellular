@@ -1,0 +1,7 @@
+# CI-ONLY compile profile.
+# This intentionally opens the compile-time modem gates so CI compiles the
+# A7670E/PPP code. It is NOT evidence of electrical validation and MUST NOT
+# be used to produce or flash a hardware firmware image.
+CONFIG_RAVA_ENABLE_CELLULAR=y
+CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y
+CONFIG_RAVA_MODEM_APN="rightel"
