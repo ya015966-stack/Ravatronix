@@ -84,7 +84,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Ravatronix-ESP32S3-N16R8-Flash-Parts
-          path: firmware/esp32_s3/build/Ravatronix-ESP32S3-N16R8-Flash-Parts.zip
+          path: firmware/esp32_s3/build/flash-parts/
           if-no-files-found: error
           retention-days: 14
 
