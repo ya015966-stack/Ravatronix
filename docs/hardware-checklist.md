@@ -14,15 +14,16 @@
 - [x] SIM operator confirmed by project owner: Rightel.
 - [x] APN configured in the project as `rightel`.
 - [x] Firmware integration includes UART DCE setup, SIM readiness, network registration, PPP/IP wait, and reconnect supervision.
-- [ ] Identify the exact A7670E carrier-board model/revision and its printed input-voltage range.
-- [ ] Verify the carrier board's required supply voltage/current capability from its own documentation. Do not infer this from the A7670E module name or power it from an ESP32 GPIO/weak 3.3 V rail.
-- [ ] Verify the carrier board's UART logic-level tolerance and whether level shifting is present.
-- [ ] Confirm the physical UART wiring end-to-end. Firmware README lists ESP32 TX GPIO48 and RX GPIO47 as candidates; these are not treated as electrically verified.
+- [x] Earlier user-provided carrier-board photo/wiring discussion recorded these labels: DTR, NET, 3.8EN, RX, TX, GND, and a 5–12V input. The earlier pin description mapped RX=pin 4, TX=pin 5, GND=pin 6, and 5–12V=pin 7.
+- [x] Earlier discussion recorded crossed UART wiring between the modem and ESP32, and successful AT-command interaction was reported in a prior session.
+- [ ] Reconcile the exact module marking: an earlier discussion referred to A7670SA, while the current project target is A7670E. Confirm the printed module/carrier revision before applying model-specific electrical limits.
+- [ ] Treat the carrier-board 5–12V marking as its stated input range only; verify the exact carrier-board documentation and supply-current requirement before selecting or connecting a supply.
+- [ ] Verify UART logic-level tolerance and whether level shifting is present. The carrier-board input-voltage marking does not establish UART logic voltage.
 - [ ] Confirm common ground, modem supply polarity, antenna connection, and SIM seating.
-- [ ] Only after the preceding electrical checks, run a controlled AT-only test and capture the serial response.
+- [ ] After the preceding electrical checks, run a controlled AT-only test and capture the serial response.
 - [ ] After AT/SIM/network checks pass, enable the cellular gates in a dedicated test build and verify PPP IPv4, DNS, and HTTPS separately.
 
-**Current firmware safety state:** the normal `sdkconfig.defaults` keeps `CONFIG_RAVA_ENABLE_CELLULAR=n`. The electrical confirmation gate also remains disabled. CI's gated cellular profile is compile-only and is not a modem-enabled flash image. Do not enable either gate or flash a modem-enabled image until the carrier-board power and UART logic levels are verified.
+**Current firmware safety state:** the normal `sdkconfig.defaults` keeps `CONFIG_RAVA_ENABLE_CELLULAR=n`. The electrical confirmation gate also remains disabled. CI's gated cellular profile is compile-only and is not a modem-enabled flash image. Do not enable either gate or flash a modem-enabled image until the exact carrier-board revision, supply requirements, and UART logic levels are verified.
 
 ## Power and safety
 - [ ] Keep the modem supply separate from weak MCU regulator outputs.
