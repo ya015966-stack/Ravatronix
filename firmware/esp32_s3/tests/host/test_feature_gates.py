@@ -55,3 +55,19 @@ def test_managed_dependencies_are_declared_in_their_component_manifests():
     assert 'espressif/esp32-camera: "2.1.9"' in camera_manifest
     assert 'espressif/esp_modem: "2.0.2"' in network_manifest
     assert not (ROOT / "idf_component.yml").exists()
+
+
+
+def test_cellular_ci_profile_compiles_gated_code_without_changing_flash_defaults():
+    normal_defaults = (ROOT / "sdkconfig.defaults").read_text()
+    ci_defaults = (ROOT / "sdkconfig.ci-cellular").read_text()
+    workflow = (ROOT.parents[2] / ".github" / "workflows" / "compile-cellular-ci.yml").read_text()
+
+    assert "CONFIG_RAVA_ENABLE_CELLULAR=n" in normal_defaults
+    assert "CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED" not in normal_defaults
+    assert "CONFIG_RAVA_ENABLE_CELLULAR=y" in ci_defaults
+    assert "CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y" in ci_defaults
+    assert 'CONFIG_RAVA_MODEM_APN="rightel"' in ci_defaults
+    assert "sdkconfig.ci-cellular" in workflow
+    assert "idf.py build" in workflow
+    assert "upload-artifact" not in workflow
