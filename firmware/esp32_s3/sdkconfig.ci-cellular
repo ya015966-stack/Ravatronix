@@ -5,3 +5,5 @@
 CONFIG_RAVA_ENABLE_CELLULAR=y
 CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y
 CONFIG_RAVA_MODEM_APN="rightel"
+
+# CI validation profile: APN is checked against the generated sdkconfig before compilation.
