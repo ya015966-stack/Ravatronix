@@ -27,6 +27,9 @@ Build RAVA as a connected robot with an ESP32-S3 controller, an OV3660 camera, a
 7. Connect the Android app to the backend.
 8. Add voice features and robot drive control only after safe stop and power behavior are tested.
 
+## Backend selection note
+TrailCamHub was reviewed as a possible reference. It is not a drop-in backend for the OV3660 path: its open-source firmware is a bridge for separate TrailCam Go-compatible cameras, and its optional AWS backend expects a hub check-in/media-catalog workflow rather than a generic JPEG upload. See [TrailCamHub compatibility assessment](trailcamhub-compatibility.md). Keep backend selection and the upload API contract open until one is explicitly chosen.
+
 ## Important constraints
 - Do not guess GPIO assignments from a different ESP32-S3 board. Record the exact board schematic/pinout first.
 - Do not power the cellular modem from an ESP32 GPIO or an undersized 3.3 V rail. Follow the modem carrier board's power requirements and allow for transmit-current peaks.
