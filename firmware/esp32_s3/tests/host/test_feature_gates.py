@@ -73,3 +73,38 @@ def test_cellular_ci_profile_compiles_gated_code_without_changing_flash_defaults
     assert " reconfigure" in workflow
     assert " build\n" in workflow
     assert "upload-artifact" not in workflow
+
+
+NETWORK_SERVICE_SOURCE = (
+    ROOT / "components" / "network_service" / "network_service.c"
+)
+
+
+def test_cellular_supervisor_recovers_after_ppp_loss_and_uses_wall_clock_deadline():
+    source = NETWORK_SERVICE_SOURCE.read_text()
+    assert "static void modem_supervisor_task" in source
+    assert "#define PPP_LOST_BIT BIT1" in source
+    assert "ESP_MODEM_MODE_COMMAND" in source
+    assert "esp_timer_get_time()" in source
+    assert "PPP_LOST_BIT" in source
+    assert "volatile network_service_state_t" not in source
+    assert "portENTER_CRITICAL(&s_state_mux)" in source
+    assert "portEXIT_CRITICAL(&s_state_mux)" in source
+
+
+def test_cellular_startup_cleanup_releases_resources_in_dependency_order():
+    source = NETWORK_SERVICE_SOURCE.read_text()
+    match = re.search(
+        r"static void cleanup_resources\(void\)\s*\{(.*?)\n\}",
+        source,
+        re.S,
+    )
+    assert match is not None, "partial startup failures must have one cleanup path"
+    cleanup = match.group(1)
+    unregister_ip = cleanup.index("esp_event_handler_unregister(IP_EVENT")
+    unregister_ppp = cleanup.index("esp_event_handler_unregister(NETIF_PPP_STATUS")
+    destroy_dce = cleanup.index("esp_modem_destroy(s_dce)")
+    destroy_netif = cleanup.index("esp_netif_destroy(s_ppp_netif)")
+    delete_events = cleanup.index("vEventGroupDelete(s_events)")
+    assert unregister_ip < destroy_dce < destroy_netif < delete_events
+    assert unregister_ppp < destroy_dce
