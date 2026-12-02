@@ -39,7 +39,8 @@ menu "Ravatronix firmware"
         string "Cellular APN"
         default ""
         help
-            Leave blank until the SIM operator and APN are confirmed.
+            Set this to the APN confirmed by the SIM operator. The project
+            defaults currently use rightel for the confirmed Rightel SIM.
             Never put SIM PINs or private credentials here.
 
     config RAVA_MODEM_REGISTRATION_TIMEOUT_MS
