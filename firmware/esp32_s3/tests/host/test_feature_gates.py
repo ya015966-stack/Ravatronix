@@ -53,5 +53,5 @@ def test_managed_dependencies_are_declared_in_their_component_manifests():
     network_manifest = (ROOT / "components" / "network_service" / "idf_component.yml").read_text()
     assert 'idf: ">=5.3.2,<5.4.0"' in main_manifest
     assert 'espressif/esp32-camera: "2.1.9"' in camera_manifest
-    assert 'espressif/esp_modem: "1.4.0"' in network_manifest
+    assert 'espressif/esp_modem: "2.0.2"' in network_manifest
     assert not (ROOT / "idf_component.yml").exists()
