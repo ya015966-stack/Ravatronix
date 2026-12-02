@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "firmware/esp32_s3/**"
+      - "tests/host/**"
       - ".github/workflows/build-ravatronix-firmware.yml"
 
 permissions:
