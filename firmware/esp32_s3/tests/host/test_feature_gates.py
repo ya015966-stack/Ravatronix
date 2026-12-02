@@ -194,3 +194,14 @@ def test_ppp_error_status_events_wake_supervisor_for_recovery():
     assert "id != NETIF_PPP_ERRORNONE" in body
     assert "xEventGroupClearBits(s_events, PPP_READY_BIT)" in body
     assert "xEventGroupSetBits(s_events, PPP_LOST_BIT)" in body
+
+
+
+def test_normal_build_publishes_separate_nvs_preserving_flash_parts():
+    workflow = (ROOT.parents[1] / ".github" / "workflows" / "build-ravatronix-firmware.yml").read_text()
+    assert "Ravatronix-ESP32S3-N16R8-Flash-Parts" in workflow
+    assert "bootloader.bin" in workflow
+    assert "partition-table.bin" in workflow
+    assert "ravatronix_firmware.bin" in workflow
+    assert "0x8000 partition-table.bin 0x10000 ravatronix_firmware.bin" in workflow
+    assert "Do not use erase_flash or full-chip erase." in workflow
