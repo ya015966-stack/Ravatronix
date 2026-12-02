@@ -1,5 +1,7 @@
 #include "sdkconfig.h"
 #include <stdint.h>
+#include <stdio.h>
+#include <string.h>
 #include "network_service.h"
 #include "board_config.h"
 #include "esp_modem_api.h"
@@ -396,5 +398,54 @@ network_service_state_t network_service_get_state(void)
     return get_state();
 #else
     return NETWORK_SERVICE_STOPPED;
+#endif
+}
+
+
+esp_err_t network_service_get_link_info(network_service_link_info_t *info)
+{
+    if (!info) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    memset(info, 0, sizeof(*info));
+
+#if CONFIG_RAVA_ENABLE_CELLULAR && CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED
+    if (!s_ppp_netif || !network_service_is_ready()) {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    esp_netif_ip_info_t ip_info = {0};
+    esp_err_t err = esp_netif_get_ip_info(s_ppp_netif, &ip_info);
+    if (err != ESP_OK) {
+        return err;
+    }
+    if (ip_info.ip.addr == 0) {
+        return ESP_ERR_NOT_FOUND;
+    }
+
+    (void)snprintf(info->ipv4, sizeof(info->ipv4), IPSTR, IP2STR(&ip_info.ip));
+    (void)snprintf(info->gateway, sizeof(info->gateway), IPSTR, IP2STR(&ip_info.gw));
+    (void)snprintf(info->netmask, sizeof(info->netmask), IPSTR, IP2STR(&ip_info.netmask));
+
+    esp_netif_dns_info_t dns_info = {0};
+    if (esp_netif_get_dns_info(s_ppp_netif, ESP_NETIF_DNS_MAIN, &dns_info) == ESP_OK &&
+        dns_info.ip.type == ESP_IPADDR_TYPE_V4) {
+        (void)snprintf(info->dns_main, sizeof(info->dns_main), IPSTR,
+                       IP2STR(&dns_info.ip.u_addr.ip4));
+        info->has_dns_main = dns_info.ip.u_addr.ip4.addr != 0;
+    }
+
+    memset(&dns_info, 0, sizeof(dns_info));
+    if (esp_netif_get_dns_info(s_ppp_netif, ESP_NETIF_DNS_BACKUP, &dns_info) == ESP_OK &&
+        dns_info.ip.type == ESP_IPADDR_TYPE_V4) {
+        (void)snprintf(info->dns_backup, sizeof(info->dns_backup), IPSTR,
+                       IP2STR(&dns_info.ip.u_addr.ip4));
+        info->has_dns_backup = dns_info.ip.u_addr.ip4.addr != 0;
+    }
+
+    return ESP_OK;
+#else
+    return ESP_ERR_INVALID_STATE;
 #endif
 }
