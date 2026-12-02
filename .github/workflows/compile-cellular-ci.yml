@@ -43,15 +43,9 @@ jobs:
             python - <<'PY'
             from pathlib import Path
             import re
+
             config = Path("build-cellular-ci/sdkconfig").read_text()
-            match = re.search(r'^CONFIG_RAVA_MODEM_APN=(.*)
-
-            echo "=== Compile gated A7670E and PPP source ==="
-            idf.py -B build-cellular-ci -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.ci-cellular" -D SDKCONFIG="build-cellular-ci/sdkconfig" build
-
-            echo "CELLULAR_COMPILE_RESULT=SUCCESS"
-            echo "NOTE: This build is compile-only CI output; it is not hardware-validated and no flash artifact is published."
-, config, re.MULTILINE)
+            match = re.search(r'^CONFIG_RAVA_MODEM_APN=(.*)$', config, re.MULTILINE)
             if not match:
                 raise SystemExit("APN symbol missing from generated sdkconfig; refusing to compile with an unknown APN")
             value = match.group(1).strip().strip('"')
