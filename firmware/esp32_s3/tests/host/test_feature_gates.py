@@ -171,3 +171,19 @@ def test_backend_upload_handles_partial_http_body_writes():
     assert "size_t total_written = 0;" in source
     assert "while (total_written < frame->length)" in source
     assert "esp_http_client_write(" in source
+
+
+
+def test_ppp_error_status_events_wake_supervisor_for_recovery():
+    source = NETWORK_SERVICE_SOURCE.read_text()
+    callback = re.search(
+        r"static void on_ppp_changed\\(.*?\\)\\s*\\{(.*?)\\n\\}",
+        source,
+        re.S,
+    )
+    assert callback is not None
+    body = callback.group(1)
+    assert "id < NETIF_PP_PHASE_OFFSET" in body
+    assert "id != NETIF_PPP_ERRORNONE" in body
+    assert "xEventGroupClearBits(s_events, PPP_READY_BIT)" in body
+    assert "xEventGroupSetBits(s_events, PPP_LOST_BIT)" in body
