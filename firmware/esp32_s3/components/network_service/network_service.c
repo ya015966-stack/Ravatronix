@@ -267,7 +267,7 @@ esp_err_t network_service_start(void)
         goto fail;
     }
 
-    const esp_netif_config_t netif_cfg = ESP_NETIF_DEFAULT_PPP();
+    netif_cfg = (esp_netif_config_t)ESP_NETIF_DEFAULT_PPP();
     s_ppp_netif = esp_netif_new(&netif_cfg);
     if (!s_ppp_netif) {
         err = ESP_ERR_NO_MEM;
@@ -280,7 +280,7 @@ esp_err_t network_service_start(void)
         goto fail;
     }
 
-    esp_modem_dte_config_t dte = ESP_MODEM_DTE_DEFAULT_CONFIG();
+    dte = (esp_modem_dte_config_t)ESP_MODEM_DTE_DEFAULT_CONFIG();
     dte.uart_config.port_num = RAVA_MODEM_UART_NUM;
     dte.uart_config.tx_io_num = RAVA_MODEM_TX;
     dte.uart_config.rx_io_num = RAVA_MODEM_RX;
@@ -289,8 +289,7 @@ esp_err_t network_service_start(void)
     dte.uart_config.baud_rate = RAVA_MODEM_BAUD;
     dte.uart_config.flow_control = ESP_MODEM_FLOW_CONTROL_NONE;
 
-    const esp_modem_dce_config_t dce_cfg =
-        ESP_MODEM_DCE_DEFAULT_CONFIG(CONFIG_RAVA_MODEM_APN);
+    dce_cfg = (esp_modem_dce_config_t)ESP_MODEM_DCE_DEFAULT_CONFIG(CONFIG_RAVA_MODEM_APN);
     s_dce = esp_modem_new(&dte, &dce_cfg, s_ppp_netif);
     if (!s_dce) {
         ESP_LOGE(TAG, "Could not create UART modem DCE");
