@@ -5,7 +5,3 @@
 CONFIG_RAVA_ENABLE_CELLULAR=y
 CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y
 CONFIG_RAVA_MODEM_APN="rightel"
-
-# CI validation profile: generated APN is checked before the gated compile.
-
-# Trigger compile verification after shell quoting correction.
