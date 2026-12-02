@@ -24,6 +24,9 @@ static bool s_starting;
 static portMUX_TYPE s_state_mux = portMUX_INITIALIZER_UNLOCKED;
 static network_service_state_t s_state = NETWORK_SERVICE_STOPPED;
 
+static void on_ppp_changed(void *arg, esp_event_base_t base, int32_t id, void *data);
+static void on_ip_event(void *arg, esp_event_base_t base, int32_t id, void *data);
+
 #define PPP_READY_BIT BIT0
 #define PPP_LOST_BIT  BIT1
 #define MODEM_RETRY_DELAY_MS 5000
