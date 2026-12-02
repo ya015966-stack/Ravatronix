@@ -35,3 +35,13 @@
 - [ ] Keep secrets in local environment variables or a secret manager.
 - [ ] Require authentication for camera and control APIs.
 - [ ] Do not publish raw modem/SIM identifiers or access tokens in repository logs.
+
+
+## A7670E carrier-board electrical findings (2026-12-02)
+
+- The recorded carrier labels (DTR, NET, 3.8EN, RX, TX, GND, 5–12V) are consistent with a carrier design that accepts a higher input voltage and regulates the modem rail; this is a board-family clue, not proof of the exact PCB revision or its circuit.
+- SIMCom A7670-series Hardware Design V1.03 specifies the bare module VBAT operating range as 3.4–4.2 V (typical 3.8 V). Its power section describes transmit bursts up to about 2 A and recommends a supply able to support that peak while keeping VBAT droop within the stated limit. The carrier's 5–12V input must not be confused with the bare module VBAT pins.
+- SIMCom A7670-series Hardware Design V1.03 specifies 1.8 V logic for the main UART signals (RXD/TXD) and a 1.8 V digital-I/O domain. Therefore, a bare A7670 UART must not be assumed 3.3 V tolerant.
+- A carrier-board listing/manual for a different A7670E carrier can advertise 3.3 V TTL UART, demonstrating that carrier boards may include level conversion. That does not establish that this user's board includes it. No matching schematic or exact manufacturer/revision has yet been identified for the recorded DTR/NET/3.8EN/5–12V board.
+- Previously reported successful AT-command exchange is evidence that UART communication worked in that earlier setup; it does not identify the logic voltage, prove level-shifter protection, or establish safe operation across all power states.
+- **Decision:** retain the cellular and electrical-confirmation gates disabled in the normal firmware. Do not change UART wiring or flash a modem-enabled build based only on generic A7670 documentation. The remaining hardware evidence needed is the exact PCB/module marking or a legible view of both PCB sides/components/schematic, especially the UART level-shifter and regulator path. The owner has already supplied a prior board photo; do not request it again unless the existing image becomes available for direct inspection and proves unreadable.
