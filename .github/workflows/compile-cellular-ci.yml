@@ -1,0 +1,47 @@
+name: Compile gated A7670E code (CI only)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "firmware/esp32_s3/**"
+      - ".github/workflows/compile-cellular-ci.yml"
+  pull_request:
+    paths:
+      - "firmware/esp32_s3/**"
+      - ".github/workflows/compile-cellular-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  compile-cellular:
+    name: Compile cellular/PPP code without producing a flash artifact
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile with isolated CI-only modem gates
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.3.2
+          target: esp32s3
+          path: firmware/esp32_s3
+          command: |
+            set -euo pipefail
+            python -m pip install pytest
+            python -m pytest tests/host -q
+
+            idf.py -B build-cellular-ci -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.ci-cellular" -D SDKCONFIG="build-cellular-ci/sdkconfig" reconfigure
+
+            echo "=== Verify CI-only effective modem configuration ==="
+            grep "^CONFIG_RAVA_ENABLE_CELLULAR=y$" build-cellular-ci/sdkconfig
+            grep "^CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y$" build-cellular-ci/sdkconfig
+            grep '^CONFIG_RAVA_MODEM_APN="rightel"$' build-cellular-ci/sdkconfig
+
+            echo "=== Compile gated A7670E and PPP source ==="
+            idf.py -B build-cellular-ci -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.ci-cellular" -D SDKCONFIG="build-cellular-ci/sdkconfig" build
+
+            echo "CELLULAR_COMPILE_RESULT=SUCCESS"
+            echo "NOTE: This build is compile-only CI output; it is not hardware-validated and no flash artifact is published."
