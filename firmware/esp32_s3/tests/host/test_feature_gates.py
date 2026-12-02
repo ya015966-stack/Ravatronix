@@ -161,7 +161,7 @@ def test_backend_upload_rejects_non_success_http_status():
     ).read_text()
     assert "*http_status = esp_http_client_get_status_code(client);" in source
     assert "if (*http_status < 200 || *http_status >= 300)" in source
-    assert "return ESP_FAIL;" in source
+    assert "err = ESP_FAIL;" in source
 
 
 def test_backend_upload_handles_partial_http_body_writes():
@@ -170,4 +170,4 @@ def test_backend_upload_handles_partial_http_body_writes():
     ).read_text()
     assert "size_t total_written = 0;" in source
     assert "while (total_written < frame->length)" in source
-    assert "esp_http_client_write(client" in source
+    assert "esp_http_client_write(" in source
