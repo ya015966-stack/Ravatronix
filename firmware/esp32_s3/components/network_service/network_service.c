@@ -238,6 +238,11 @@ esp_err_t network_service_start(void)
     ESP_LOGW(TAG, "modem startup blocked: cellular feature or electrical gate is disabled");
     return ESP_ERR_INVALID_STATE;
 #else
+    /* Declare startup-owned configuration before any goto fail paths. */
+    esp_netif_config_t netif_cfg;
+    esp_modem_dte_config_t dte;
+    esp_modem_dce_config_t dce_cfg;
+
     portENTER_CRITICAL(&s_state_mux);
     if (s_started) {
         portEXIT_CRITICAL(&s_state_mux);
