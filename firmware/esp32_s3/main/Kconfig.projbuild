@@ -10,6 +10,26 @@ menu "Ravatronix firmware"
         depends on RAVA_ENABLE_CAMERA
         default n
 
+    config RAVA_CAMERA_STRESS_TEST
+        bool "Run bounded repeated OV3660 capture test"
+        depends on RAVA_ENABLE_CAMERA && RAVA_CAMERA_PINMAP_CONFIRMED
+        default n
+        help
+            Capture a finite number of JPEG frames, release every frame, and
+            log per-attempt results plus minimum free heap and PSRAM.
+
+    config RAVA_CAMERA_STRESS_COUNT
+        int "Number of camera stress-test captures"
+        depends on RAVA_CAMERA_STRESS_TEST
+        range 2 100
+        default 20
+
+    config RAVA_CAMERA_STRESS_INTERVAL_MS
+        int "Delay between camera stress-test captures (ms)"
+        depends on RAVA_CAMERA_STRESS_TEST
+        range 250 10000
+        default 2000
+
     config RAVA_ENABLE_AUDIO
         bool "Enable I2S microphone and speaker"
         default n
