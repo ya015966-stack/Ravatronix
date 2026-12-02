@@ -40,7 +40,7 @@ jobs:
             grep "^CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y$" build-cellular-ci/sdkconfig
             echo "=== Verify effective APN ==="
             grep -n "RAVA_MODEM_APN" build-cellular-ci/sdkconfig
-            grep -E '^CONFIG_RAVA_MODEM_APN="?rightel"?$' build-cellular-ci/sdkconfig
+            grep -F "CONFIG_RAVA_MODEM_APN=\"rightel\"" build-cellular-ci/sdkconfig
 
             echo "=== Compile gated A7670E and PPP source ==="
             idf.py -B build-cellular-ci -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.ci-cellular" -D SDKCONFIG="build-cellular-ci/sdkconfig" build
