@@ -83,7 +83,7 @@ NETWORK_SERVICE_SOURCE = (
 def test_cellular_supervisor_recovers_after_ppp_loss_and_uses_wall_clock_deadline():
     source = NETWORK_SERVICE_SOURCE.read_text()
     assert "static void modem_supervisor_task" in source
-    assert re.search(r"#define\\s+PPP_LOST_BIT\\s+BIT1", source)
+    assert re.search(r"#define\s+PPP_LOST_BIT\s+BIT1", source)
     assert "ESP_MODEM_MODE_COMMAND" in source
     assert "esp_timer_get_time()" in source
     assert "PPP_LOST_BIT" in source
