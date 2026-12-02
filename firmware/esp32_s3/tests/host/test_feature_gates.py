@@ -112,7 +112,7 @@ def test_cellular_startup_cleanup_releases_resources_in_dependency_order():
 
 def test_modem_apn_help_matches_confirmed_project_default():
     config = KCONFIG.read_text()
-    block = re.search(r'config RAVA_MODEM_APN\\b(.*?)(?=\\n\\s*config |\\nendmenu)', config, re.S)
+    block = re.search(r'config RAVA_MODEM_APN\b(.*?)(?=\n\s*config |\nendmenu)', config, re.S)
     assert block is not None
     assert "confirmed by the SIM operator" in block.group(1)
     assert "rightel" in block.group(1)
