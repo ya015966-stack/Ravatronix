@@ -38,21 +38,9 @@ jobs:
             echo "=== Verify CI-only effective modem configuration ==="
             grep "^CONFIG_RAVA_ENABLE_CELLULAR=y$" build-cellular-ci/sdkconfig
             grep "^CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y$" build-cellular-ci/sdkconfig
-            echo "=== Inspect generated APN symbol ==="
-            grep -n "RAVA_MODEM_APN" build-cellular-ci/sdkconfig || true
-            python - <<'PY'
-            from pathlib import Path
-            import re
-
-            config = Path("build-cellular-ci/sdkconfig").read_text()
-            match = re.search(r'^CONFIG_RAVA_MODEM_APN=(.*)$', config, re.MULTILINE)
-            if not match:
-                raise SystemExit("APN symbol missing from generated sdkconfig; refusing to compile with an unknown APN")
-            value = match.group(1).strip().strip('"')
-            print(f"Effective APN: {value!r}")
-            if value != "rightel":
-                raise SystemExit(f"Expected APN 'rightel', got {value!r}")
-            PY
+            echo "=== Verify effective APN ==="
+            grep -n "RAVA_MODEM_APN" build-cellular-ci/sdkconfig
+            grep -E '^CONFIG_RAVA_MODEM_APN="?rightel"?$' build-cellular-ci/sdkconfig
 
             echo "=== Compile gated A7670E and PPP source ==="
             idf.py -B build-cellular-ci -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.ci-cellular" -D SDKCONFIG="build-cellular-ci/sdkconfig" build
