@@ -116,3 +116,17 @@ def test_modem_apn_help_matches_confirmed_project_default():
     assert block is not None
     assert "confirmed by the SIM operator" in block.group(1)
     assert "rightel" in block.group(1)
+
+
+def test_ppp_recovery_uses_bounded_exponential_retry_backoff():
+    source = NETWORK_SERVICE_SOURCE.read_text()
+    assert "#define MODEM_MAX_RETRY_DELAY_MS 60000" in source
+    assert "static void retry_backoff_wait(uint32_t *delay_ms)" in source
+    assert "retry_backoff_wait(&retry_delay_ms)" in source
+    assert "retry_delay_ms = MODEM_RETRY_DELAY_MS" in source
+
+
+def test_ppp_recovery_falls_back_through_undefined_and_detect_modes():
+    source = NETWORK_SERVICE_SOURCE.read_text()
+    assert "esp_modem_set_mode(s_dce, ESP_MODEM_MODE_UNDEF)" in source
+    assert "esp_modem_set_mode(s_dce, ESP_MODEM_MODE_DETECT)" in source
