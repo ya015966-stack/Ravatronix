@@ -151,13 +151,24 @@ static void modem_supervisor_task(void *arg)
                 if (err == ESP_OK) {
                     err = esp_modem_set_mode(s_dce, ESP_MODEM_MODE_DETECT);
                 }
+                if (err == ESP_OK) {
+                    esp_modem_dce_mode_t detected_mode = esp_modem_get_mode(s_dce);
+                    if (detected_mode == ESP_MODEM_MODE_DATA) {
+                        ESP_LOGW(TAG, "Mode detection resumed DATA; explicitly requesting COMMAND");
+                        err = esp_modem_set_mode(s_dce, ESP_MODEM_MODE_COMMAND);
+                    } else if (detected_mode != ESP_MODEM_MODE_COMMAND) {
+                        ESP_LOGW(TAG, "Mode detection ended in unexpected mode=%d",
+                                 (int)detected_mode);
+                        err = ESP_FAIL;
+                    }
+                }
                 if (err != ESP_OK) {
                     ESP_LOGW(TAG, "Modem mode recovery failed: %s", esp_err_to_name(err));
                     set_state(NETWORK_SERVICE_FAILED);
                     retry_backoff_wait(&retry_delay_ms);
                     continue;
                 }
-                ESP_LOGI(TAG, "Modem mode recovered through UNDEF/DETECT");
+                ESP_LOGI(TAG, "Modem mode recovery confirmed COMMAND");
             }
             ppp_mode_may_be_active = false;
         }
