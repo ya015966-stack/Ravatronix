@@ -177,7 +177,7 @@ def test_backend_upload_handles_partial_http_body_writes():
 def test_ppp_error_status_events_wake_supervisor_for_recovery():
     source = NETWORK_SERVICE_SOURCE.read_text()
     callback = re.search(
-        r"static void on_ppp_changed\\(.*?\\)\\s*\\{(.*?)\\n\\}",
+        r"static void on_ppp_changed\(.*?\)\s*\{(.*?)\n\}",
         source,
         re.S,
     )
