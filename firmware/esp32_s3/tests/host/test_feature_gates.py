@@ -39,12 +39,16 @@ def test_apn_is_not_assumed_for_an_unconfirmed_sim_operator():
     assert re.search(r'default ""', block.group(1))
 
 
-def test_camera_is_enabled_for_initial_capture_while_unverified_modules_stay_off():
+def test_unverified_hardware_services_stay_disabled_in_flash_defaults():
     defaults = (ROOT / "sdkconfig.defaults").read_text()
-    assert "CONFIG_RAVA_ENABLE_CAMERA=y" in defaults
-    assert "CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED=y" in defaults
+    board = (ROOT / "components" / "board_config" / "include" / "board_config.h").read_text()
+
+    assert "CONFIG_RAVA_ENABLE_CAMERA=n" in defaults
+    assert "CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED=y" not in defaults
+    assert "CONFIG_RAVA_CAMERA_STRESS_TEST=y" not in defaults
     assert "CONFIG_RAVA_ENABLE_AUDIO=n" in defaults
     assert "CONFIG_RAVA_ENABLE_CELLULAR=n" in defaults
+    assert "provisional records, not electrically verified" in board
 
 
 def test_managed_dependencies_are_declared_in_their_component_manifests():
