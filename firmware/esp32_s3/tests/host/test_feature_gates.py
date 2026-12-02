@@ -202,6 +202,7 @@ def test_normal_build_publishes_separate_nvs_preserving_flash_parts():
     packager = ROOT / "tools" / "package_flash_parts.py"
     assert packager.is_file()
     assert "Ravatronix-ESP32S3-N16R8-Flash-Parts" in workflow
+    assert "path: firmware/esp32_s3/build/flash-parts/" in workflow
     assert "tools/package_flash_parts.py --build-dir build" in workflow
     source = packager.read_text()
     assert "bootloader.bin" in source
