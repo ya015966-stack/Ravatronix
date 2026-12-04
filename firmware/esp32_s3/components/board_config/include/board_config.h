@@ -5,8 +5,14 @@
 /* Ravatronix ESP32-S3-N16R8 board profile.
  * The camera GPIO map completed an initial OV3660 physical-board smoke test
  * (sensor PID 0x3660 and one 640x480 JPEG captured on 2026-12-02).
- * Repeated-capture stability is not yet established. Modem UART GPIOs and
- * carrier-board electrical levels remain provisional and gated off.
+ * Repeated-capture stability is not yet established.
+ *
+ * Modem UART GPIO mapping below is the current software assumption.
+ * Carrier-board electrical compatibility is NOT verified by this file.
+ * The default firmware profile keeps the modem electrical gate closed.
+ * The dedicated AT-diagnostic profile can open it only through the workflow's
+ * explicit confirm_modem_uart_3v3_ttl=true manual-dispatch input; that input
+ * records an operator assertion, not a hardware measurement.
  */
 #define RAVA_BOARD_NAME "ESP32-S3-N16R8"
 #define RAVA_FLASH_SIZE_MB 16
