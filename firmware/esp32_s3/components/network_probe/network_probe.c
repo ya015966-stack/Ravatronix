@@ -112,9 +112,23 @@ static void network_probe_task(void *arg)
              esp_err_to_name(dns_err), (unsigned)dns_elapsed_ms);
 
     uint32_t clock_elapsed_ms = 0;
-    const esp_err_t clock_err = network_probe_sync_clock(&clock_elapsed_ms);
+    esp_err_t clock_err = network_probe_sync_clock(&clock_elapsed_ms);
+    const char *clock_method = (clock_err == ESP_OK) ? "SNTP_OR_EXISTING" : "SNTP_FAILED";
     ESP_LOGI(TAG, "Clock/SNTP probe result=%s elapsed_ms=%u",
              esp_err_to_name(clock_err), (unsigned)clock_elapsed_ms);
+
+    if (clock_err != ESP_OK) {
+        uint32_t udp_ntp_elapsed_ms = 0;
+        ESP_LOGW(TAG, "Starting independent UDP/123 diagnostics after SNTP failure");
+        const esp_err_t udp_ntp_err =
+            network_probe_ntp_udp_sync(&udp_ntp_elapsed_ms);
+        ESP_LOGI(TAG, "Independent UDP NTP result=%s elapsed_ms=%u",
+                 esp_err_to_name(udp_ntp_err), (unsigned)udp_ntp_elapsed_ms);
+        if (udp_ntp_err == ESP_OK) {
+            clock_err = ESP_OK;
+            clock_method = "UDP_NTP_FALLBACK";
+        }
+    }
 
     uint32_t https_elapsed_ms = 0;
     int http_status = 0;
@@ -131,9 +145,10 @@ static void network_probe_task(void *arg)
 
     const size_t heap_after = esp_get_free_heap_size();
     const bool ppp_still_ready = network_service_is_ready();
-    ESP_LOGI(TAG, "Probe summary dns=%s clock=%s https_tls=%s ppp_after=%s heap_before=%u heap_after=%u",
+    ESP_LOGI(TAG, "Probe summary dns=%s clock=%s clock_method=%s https_tls=%s ppp_after=%s heap_before=%u heap_after=%u",
              dns_err == ESP_OK ? "PASS" : "FAIL",
              clock_err == ESP_OK ? "VALID" : "INVALID",
+             clock_method,
              !https_attempted ? "SKIPPED" : (https_err == ESP_OK ? "PASS" : "FAIL"),
              ppp_still_ready ? "ONLINE" : "OFFLINE",
              (unsigned)heap_before, (unsigned)heap_after);
