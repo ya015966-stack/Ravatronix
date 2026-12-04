@@ -1,0 +1,99 @@
+name: Build A7670E AT diagnostic flash package
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_modem_uart_3v3_ttl:
+        description: "Confirm the carrier-board UART pins are 3.3V TTL compatible (not raw 1.8V module UART)"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ravatronix-at-diagnostic-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-at-diagnostic:
+    if: inputs.confirm_modem_uart_3v3_ttl == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build isolated AT-diagnostic firmware
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.3.2
+          target: esp32s3
+          path: firmware/esp32_s3
+          command: |
+            set -euo pipefail
+            python -m pip install pytest
+            python -m pytest tests/host -q
+
+            idf.py -B build-at-diagnostic -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.at-diagnostic" -D SDKCONFIG="build-at-diagnostic/sdkconfig" reconfigure
+
+            echo "=== Verify isolated AT diagnostic profile ==="
+            grep "^CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC=y$" build-at-diagnostic/sdkconfig
+            grep "^CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y$" build-at-diagnostic/sdkconfig
+            grep "^# CONFIG_RAVA_ENABLE_CELLULAR is not set$" build-at-diagnostic/sdkconfig
+            grep "^CONFIG_RAVA_MODEM_APN=\\"rightel\\"$" build-at-diagnostic/sdkconfig
+
+            idf.py -B build-at-diagnostic -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.at-diagnostic" -D SDKCONFIG="build-at-diagnostic/sdkconfig" build
+
+            python -m esptool --chip esp32s3 merge_bin -o build-at-diagnostic/Ravatronix_ESP32S3_N16R8_AT_DIAGNOSTIC.bin -f raw --flash_mode dio --flash_freq 40m --flash_size 16MB 0x0 build-at-diagnostic/bootloader/bootloader.bin 0x8000 build-at-diagnostic/partition_table/partition-table.bin 0x10000 build-at-diagnostic/ravatronix_firmware.bin
+
+            python tools/package_flash_parts.py --build-dir build-at-diagnostic
+
+            cat > build-at-diagnostic/flash-parts/FLASH-INSTRUCTIONS.txt <<'EOF'
+RAVATRONIX ESP32-S3-N16R8 — A7670E AT DIAGNOSTIC ONLY
+ESP-IDF v5.3.2; ESP32-S3; 16MB flash; DIO; 40MHz.
+
+This is a dedicated diagnostic image. It runs only read-only AT preflight:
+AT, ATI, AT+CPIN?, AT+CSQ, AT+CEREG?
+Cellular PPP/data networking remains disabled. No APN, SIM PIN, or radio settings are changed.
+
+Write only these three files at exactly these offsets:
+0x0000 bootloader.bin
+0x8000 partition-table.bin
+0x10000 ravatronix_firmware.bin
+
+This package preserves NVS and other partitions. Do not run erase_flash or full-chip erase.
+Confirm ESP32-S3-N16R8 and the verified carrier-board UART electrical interface before flashing.
+UART mapping compiled in this image: ESP32 TX GPIO48 -> modem RX; ESP32 RX GPIO47 <- modem TX; 115200 baud.
+The carrier-board UART must be verified 3.3V TTL compatible. Do not connect ESP32 GPIO directly to raw 1.8V module UART.
+EOF
+
+            (cd build-at-diagnostic/flash-parts && sha256sum * > SHA256SUMS.txt)
+            test -s build-at-diagnostic/Ravatronix_ESP32S3_N16R8_AT_DIAGNOSTIC.bin
+            test -s build-at-diagnostic/Ravatronix-ESP32S3-N16R8-Flash-Parts.zip
+
+      - name: Upload AT diagnostic flash-parts package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ravatronix-ESP32S3-N16R8-A7670E-AT-Diagnostic-Flash-Parts
+          path: firmware/esp32_s3/build-at-diagnostic/flash-parts/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload merged diagnostic image
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ravatronix-ESP32S3-N16R8-A7670E-AT-Diagnostic-Merged
+          path: firmware/esp32_s3/build-at-diagnostic/Ravatronix_ESP32S3_N16R8_AT_DIAGNOSTIC.bin
+          if-no-files-found: error
+          retention-days: 14
+
+  safety-gate-not-confirmed:
+    if: inputs.confirm_modem_uart_3v3_ttl != true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Stop before producing a flashable artifact
+        run: |
+          echo "No diagnostic flash artifact was produced."
+          echo "Confirm the carrier-board UART is 3.3V TTL compatible before rerunning with the confirmation enabled."
+          exit 1
