@@ -13,6 +13,14 @@ bool network_probe_policy_https_url_is_valid(const char *url)
         return false;
     }
 
+    /* Reject whitespace, control bytes, and backslashes anywhere in the URL. */
+    for (const unsigned char *cursor = (const unsigned char *)url;
+         *cursor != '\\0'; ++cursor) {
+        if (*cursor <= 0x20U || *cursor == 0x7fU || *cursor == '\\\\') {
+            return false;
+        }
+    }
+
     const char *authority = url + 8;
     if (*authority == '\0') {
         return false;
