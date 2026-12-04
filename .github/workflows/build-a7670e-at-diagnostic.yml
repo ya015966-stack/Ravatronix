@@ -56,22 +56,22 @@ jobs:
             python tools/package_flash_parts.py --build-dir build-at-diagnostic
 
             cat > build-at-diagnostic/flash-parts/FLASH-INSTRUCTIONS.txt <<'EOF'
-RAVATRONIX ESP32-S3-N16R8 — A7670E AT DIAGNOSTIC ONLY
-ESP-IDF v5.3.2; ESP32-S3; 16MB flash; DIO; 40MHz.
-
-This is a dedicated diagnostic image. It runs only read-only AT preflight:
-AT, ATI, AT+CPIN?, AT+CSQ, AT+CEREG?
-Cellular PPP/data networking remains disabled. No APN, SIM PIN, or radio settings are changed.
-
-Write only these three files at exactly these offsets:
-0x0000 bootloader.bin
-0x8000 partition-table.bin
-0x10000 ravatronix_firmware.bin
-
-This package preserves NVS and other partitions. Do not run erase_flash or full-chip erase.
-Confirm ESP32-S3-N16R8 and the verified carrier-board UART electrical interface before flashing.
-UART mapping compiled in this image: ESP32 TX GPIO48 -> modem RX; ESP32 RX GPIO47 <- modem TX; 115200 baud.
-The carrier-board UART must be verified 3.3V TTL compatible. Do not connect ESP32 GPIO directly to raw 1.8V module UART.
+            RAVATRONIX ESP32-S3-N16R8 — A7670E AT DIAGNOSTIC ONLY
+            ESP-IDF v5.3.2; ESP32-S3; 16MB flash; DIO; 40MHz.
+            
+            This is a dedicated diagnostic image. It runs only read-only AT preflight:
+            AT, ATI, AT+CPIN?, AT+CSQ, AT+CEREG?
+            Cellular PPP/data networking remains disabled. No APN, SIM PIN, or radio settings are changed.
+            
+            Write only these three files at exactly these offsets:
+            0x0000 bootloader.bin
+            0x8000 partition-table.bin
+            0x10000 ravatronix_firmware.bin
+            
+            This package preserves NVS and other partitions. Do not run erase_flash or full-chip erase.
+            Confirm ESP32-S3-N16R8 and the verified carrier-board UART electrical interface before flashing.
+            UART mapping compiled in this image: ESP32 TX GPIO48 -> modem RX; ESP32 RX GPIO47 <- modem TX; 115200 baud.
+            The carrier-board UART must be verified 3.3V TTL compatible. Do not connect ESP32 GPIO directly to raw 1.8V module UART.
 EOF
 
             (cd build-at-diagnostic/flash-parts && sha256sum * > SHA256SUMS.txt)
