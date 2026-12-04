@@ -5,6 +5,7 @@ on:
     branches:
       - feat/a7670e-pppos-test-firmware
       - feat/network-probe-build8
+      - feat/ntp-udp-diagnostics-build9
   pull_request:
     branches:
       - feat/a7670e-pppos-test-firmware
@@ -70,7 +71,7 @@ jobs:
             cp build-pppos-test/ravatronix_firmware.bin build-pppos-test/flash-parts/ravatronix_firmware.bin
 
             cat > build-pppos-test/flash-parts/FLASH-INSTRUCTIONS.txt <<EOF
-            RAVATRONIX ESP32-S3-N16R8 — A7670E PPPoS TEST
+            RAVATRONIX ESP32-S3-N16R8 — A7670E PPPoS TEST (BUILD #9)
             ESP-IDF v5.3.2; ESP32-S3; 16MB flash; DIO; 40MHz.
 
             This is a hardware-test build. PPPoS owns modem UART1.
@@ -89,9 +90,11 @@ jobs:
             115200 baud. Carrier UART must be 3.3V TTL compatible. Never connect
             ESP32 GPIO directly to the raw 1.8V module UART.
 
-            First boot should log modem registration, PPP data-mode entry, and
-            IP_EVENT_PPP_GOT_IP when successful. PPP IP on ESP32 is the key test;
-            the modem previously reported AT+CGPADDR address alone is not this confirmation.
+            Build #9 adds independent UDP/123 NTP diagnostics/fallback after SNTP
+            timeout. It validates NTP response mode, version, stratum, origin
+            timestamp and plausible date before setting the system clock. HTTPS
+            certificate validation remains enabled and HTTPS is skipped if time
+            cannot be established.
             EOF
 
             (cd build-pppos-test/flash-parts && sha256sum FLASH-INSTRUCTIONS.txt bootloader.bin partition-table.bin ravatronix_firmware.bin > SHA256SUMS.txt && zip -q ../Ravatronix-ESP32S3-N16R8-A7670E-PPPoS-Test-Flash-Parts.zip FLASH-INSTRUCTIONS.txt SHA256SUMS.txt bootloader.bin partition-table.bin ravatronix_firmware.bin)
@@ -102,7 +105,7 @@ jobs:
       - name: Upload PPPoS test flash parts
         uses: actions/upload-artifact@v4
         with:
-          name: Ravatronix-ESP32S3-N16R8-A7670E-PPPoS-Test-Flash-Parts
+          name: Ravatronix-Build9-UDP-NTP-Flash-Parts
           path: firmware/esp32_s3/build-pppos-test/flash-parts/
           if-no-files-found: error
           retention-days: 14
@@ -110,7 +113,7 @@ jobs:
       - name: Upload merged PPPoS test image
         uses: actions/upload-artifact@v4
         with:
-          name: Ravatronix-ESP32S3-N16R8-A7670E-PPPoS-Test-Merged
+          name: Ravatronix-Build9-UDP-NTP-Merged
           path: firmware/esp32_s3/build-pppos-test/Ravatronix_ESP32S3_N16R8_A7670E_PPPOS_TEST.bin
           if-no-files-found: error
           retention-days: 14
@@ -118,7 +121,7 @@ jobs:
       - name: Upload PPPoS test ZIP package
         uses: actions/upload-artifact@v4
         with:
-          name: Ravatronix-ESP32S3-N16R8-A7670E-PPPoS-Test-ZIP
+          name: Ravatronix-Build9-UDP-NTP-ZIP
           path: firmware/esp32_s3/build-pppos-test/Ravatronix-ESP32S3-N16R8-A7670E-PPPoS-Test-Flash-Parts.zip
           if-no-files-found: error
           retention-days: 14
