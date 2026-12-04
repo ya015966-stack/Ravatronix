@@ -49,3 +49,12 @@ jobs:
 
             echo "CELLULAR_COMPILE_RESULT=SUCCESS"
             echo "NOTE: This build is compile-only CI output; it is not hardware-validated and no flash artifact is published."
+
+            echo "=== Compile read-only AT diagnostic profile (CI only) ==="
+            idf.py -B build-at-diagnostic-ci -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.at-diagnostic" -D SDKCONFIG="build-at-diagnostic-ci/sdkconfig" reconfigure
+            grep "^CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC=y$" build-at-diagnostic-ci/sdkconfig
+            grep "^CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y$" build-at-diagnostic-ci/sdkconfig
+            grep "^# CONFIG_RAVA_ENABLE_CELLULAR is not set$" build-at-diagnostic-ci/sdkconfig
+            idf.py -B build-at-diagnostic-ci -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.at-diagnostic" -D SDKCONFIG="build-at-diagnostic-ci/sdkconfig" build
+            echo "AT_DIAGNOSTIC_COMPILE_RESULT=SUCCESS"
+            echo "NOTE: CI-only compile; no merged image, flash-parts package, or downloadable firmware artifact is created."
