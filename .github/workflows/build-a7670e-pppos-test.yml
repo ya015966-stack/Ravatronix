@@ -44,15 +44,15 @@ jobs:
             idf.py -B build-pppos-test -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.pppos-test" -D SDKCONFIG="build-pppos-test/sdkconfig" reconfigure
 
             echo "=== Effective modem/camera sdkconfig values ==="
-            grep -E 'RAVA_(ENABLE_CELLULAR|MODEM_ELECTRICAL_CONFIRMED|ENABLE_MODEM_AT_DIAGNOSTIC|MODEM_APN|ENABLE_CAMERA|CAMERA_PINMAP_CONFIRMED)' build-pppos-test/sdkconfig || true
+            grep -E "RAVA_(ENABLE_CELLULAR|MODEM_ELECTRICAL_CONFIRMED|ENABLE_MODEM_AT_DIAGNOSTIC|MODEM_APN|ENABLE_CAMERA|CAMERA_PINMAP_CONFIRMED)" build-pppos-test/sdkconfig || true
 
             echo "=== Verify isolated PPPoS profile ==="
-            grep -Fqx 'CONFIG_RAVA_ENABLE_CELLULAR=y' build-pppos-test/sdkconfig
-            grep -Fqx 'CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y' build-pppos-test/sdkconfig
-            grep -Fqx '# CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC is not set' build-pppos-test/sdkconfig
-            grep -Fqx 'CONFIG_RAVA_MODEM_APN="RighTel.MNC020.MCC432.GPRS"' build-pppos-test/sdkconfig
-            grep -Fqx 'CONFIG_RAVA_ENABLE_CAMERA=y' build-pppos-test/sdkconfig
-            grep -Fqx 'CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED=y' build-pppos-test/sdkconfig
+            grep -Fqx "CONFIG_RAVA_ENABLE_CELLULAR=y" build-pppos-test/sdkconfig
+            grep -Fqx "CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y" build-pppos-test/sdkconfig
+            grep -Fqx "# CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC is not set" build-pppos-test/sdkconfig
+            grep -Fqx "CONFIG_RAVA_MODEM_APN=\"RighTel.MNC020.MCC432.GPRS\"" build-pppos-test/sdkconfig
+            grep -Fqx "CONFIG_RAVA_ENABLE_CAMERA=y" build-pppos-test/sdkconfig
+            grep -Fqx "CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED=y" build-pppos-test/sdkconfig
             echo "PPPoS profile checks passed."
 
             idf.py -B build-pppos-test -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.pppos-test" -D SDKCONFIG="build-pppos-test/sdkconfig" build
@@ -64,7 +64,7 @@ jobs:
             cp build-pppos-test/partition_table/partition-table.bin build-pppos-test/flash-parts/partition-table.bin
             cp build-pppos-test/ravatronix_firmware.bin build-pppos-test/flash-parts/ravatronix_firmware.bin
 
-            cat > build-pppos-test/flash-parts/FLASH-INSTRUCTIONS.txt <<'EOF'
+            cat > build-pppos-test/flash-parts/FLASH-INSTRUCTIONS.txt <<EOF
             RAVATRONIX ESP32-S3-N16R8 — A7670E PPPoS TEST
             ESP-IDF v5.3.2; ESP32-S3; 16MB flash; DIO; 40MHz.
 
@@ -86,7 +86,7 @@ jobs:
 
             First boot should log modem registration, PPP data-mode entry, and
             IP_EVENT_PPP_GOT_IP when successful. PPP IP on ESP32 is the key test;
-            the modem's earlier AT+CGPADDR address alone is not this confirmation.
+            the modem previously reported AT+CGPADDR address alone is not this confirmation.
             EOF
 
             (cd build-pppos-test/flash-parts && sha256sum FLASH-INSTRUCTIONS.txt bootloader.bin partition-table.bin ravatronix_firmware.bin > SHA256SUMS.txt && zip -q ../Ravatronix-ESP32S3-N16R8-A7670E-PPPoS-Test-Flash-Parts.zip FLASH-INSTRUCTIONS.txt SHA256SUMS.txt bootloader.bin partition-table.bin ravatronix_firmware.bin)
