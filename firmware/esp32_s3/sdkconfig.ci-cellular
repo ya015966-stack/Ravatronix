@@ -4,4 +4,6 @@
 # be used to produce or flash a hardware firmware image.
 CONFIG_RAVA_ENABLE_CELLULAR=y
 CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y
+# CI-only: compile and link the read-only AT diagnostic path too.
+CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC=y
 CONFIG_RAVA_MODEM_APN="rightel"
