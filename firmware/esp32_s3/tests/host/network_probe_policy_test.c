@@ -11,6 +11,7 @@
 extern bool network_probe_policy_should_start(bool ppp_ready, bool already_running) WEAK_SYMBOL;
 extern bool network_probe_policy_https_url_is_valid(const char *url) WEAK_SYMBOL;
 extern bool network_probe_policy_http_status_is_success(int status_code) WEAK_SYMBOL;
+extern bool network_probe_policy_clock_is_valid(long long unix_time_seconds) WEAK_SYMBOL;
 
 #define CHECK(expression, message) do { \
     if (!(expression)) { \
@@ -27,6 +28,8 @@ int main(void)
           "HTTPS URL validation implementation is missing");
     CHECK(network_probe_policy_http_status_is_success != NULL,
           "HTTP success classification implementation is missing");
+    CHECK(network_probe_policy_clock_is_valid != NULL,
+          "TLS clock-validity policy implementation is missing");
 
     CHECK(!network_probe_policy_should_start(false, false),
           "probe must not start before PPP is ready");
@@ -56,6 +59,15 @@ int main(void)
           "HTTP redirects must not count as a successful probe");
     CHECK(!network_probe_policy_http_status_is_success(404),
           "HTTP client errors must not count as a successful probe");
+
+    CHECK(!network_probe_policy_clock_is_valid(0),
+          "unset system time must not be trusted for TLS certificate checks");
+    CHECK(!network_probe_policy_clock_is_valid(1735689599LL),
+          "time before the configured validity floor must be rejected");
+    CHECK(network_probe_policy_clock_is_valid(1735689600LL),
+          "time at the configured validity floor should be accepted");
+    CHECK(network_probe_policy_clock_is_valid(1760000000LL),
+          "current-era system time should be accepted");
 
     puts("network_probe_policy_test: PASS");
     return 0;
