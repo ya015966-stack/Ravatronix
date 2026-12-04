@@ -11,8 +11,10 @@ CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 CONFIG_COMPILER_OPTIMIZATION_DEFAULT=y
 CONFIG_LWIP_PPP_SUPPORT=y
 CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
-# Camera runs one initial capture; audio and cellular remain hardware-gated.
+# The OV3660 path passed an initial physical-board capture smoke test.
+# Keep the longer stress loop disabled until repeated-capture testing is approved.
 CONFIG_RAVA_ENABLE_CAMERA=y
 CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED=y
 CONFIG_RAVA_ENABLE_AUDIO=n
 CONFIG_RAVA_ENABLE_CELLULAR=n
+CONFIG_RAVA_MODEM_APN="rightel"

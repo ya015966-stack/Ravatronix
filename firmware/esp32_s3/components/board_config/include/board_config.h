@@ -3,8 +3,10 @@
 #include "driver/uart.h"
 
 /* Ravatronix ESP32-S3-N16R8 board profile.
- * GPIO values below are provisional records, not electrically verified.
- * Runtime startup is gated in Kconfig until each hardware map is confirmed.
+ * The camera GPIO map completed an initial OV3660 physical-board smoke test
+ * (sensor PID 0x3660 and one 640x480 JPEG captured on 2026-12-02).
+ * Repeated-capture stability is not yet established. Modem UART GPIOs and
+ * carrier-board electrical levels remain provisional and gated off.
  */
 #define RAVA_BOARD_NAME "ESP32-S3-N16R8"
 #define RAVA_FLASH_SIZE_MB 16

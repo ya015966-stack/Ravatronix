@@ -5,10 +5,16 @@ on:
   push:
     paths:
       - "firmware/esp32_s3/**"
+      - "tests/host/**"
       - ".github/workflows/build-ravatronix-firmware.yml"
 
 permissions:
   contents: read
+
+# Keep one firmware build active per branch; newer commits supersede older runs.
+concurrency:
+  group: ravatronix-firmware-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -39,12 +45,18 @@ jobs:
               echo "=== Effective RAVA configuration ==="
               grep "^CONFIG_RAVA_ENABLE_CAMERA=y$" sdkconfig
               grep "^CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED=y$" sdkconfig
+              ! grep -q "^CONFIG_RAVA_CAMERA_STRESS_TEST=y$" sdkconfig
               grep "^# CONFIG_RAVA_ENABLE_AUDIO is not set$" sdkconfig
               grep "^# CONFIG_RAVA_ENABLE_CELLULAR is not set$" sdkconfig
               ! grep -q "unknown kconfig symbol" build-report.log
               idf.py build
               python -m esptool --chip esp32s3 merge_bin -o build/Ravatronix_ESP32S3_N16R8.bin -f raw --flash_mode dio --flash_freq 40m --flash_size 16MB 0x0 build/bootloader/bootloader.bin 0x8000 build/partition_table/partition-table.bin 0x10000 build/ravatronix_firmware.bin
               test -s build/Ravatronix_ESP32S3_N16R8.bin
+
+              echo "=== Create NVS-preserving flash-parts package ==="
+              python tools/package_flash_parts.py --build-dir build
+              test -s build/Ravatronix-ESP32S3-N16R8-Flash-Parts.zip
+
               echo "BUILD_RESULT=SUCCESS"
               echo "Finished: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
             } 2>&1 | tee build-report.log
@@ -62,8 +74,17 @@ jobs:
         if: steps.build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: Ravatronix-ESP32S3-N16R8-Integrated
+          name: Ravatronix-ESP32S3-N16R8-Merged-RAW-OVERWRITES-NVS
           path: firmware/esp32_s3/build/Ravatronix_ESP32S3_N16R8.bin
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload NVS-preserving flash-parts package
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ravatronix-ESP32S3-N16R8-Flash-Parts
+          path: firmware/esp32_s3/build/flash-parts/
           if-no-files-found: error
           retention-days: 14
 

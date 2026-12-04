@@ -1,0 +1,7 @@
+# Dedicated hardware AT-diagnostic profile.
+# This profile is NOT included in sdkconfig.defaults.
+# The workflow requires explicit confirmation of carrier UART 3.3V TTL compatibility.
+CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y
+CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC=y
+CONFIG_RAVA_ENABLE_CELLULAR=n
+CONFIG_RAVA_MODEM_APN="rightel"

@@ -4,6 +4,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <limits.h>
+#include "esp_log.h"
 
 esp_err_t backend_client_upload_snapshot(const char *https_url,
                                          const char *bearer_token,
@@ -39,13 +40,32 @@ esp_err_t backend_client_upload_snapshot(const char *https_url,
     }
     if (err == ESP_OK) err = esp_http_client_open(client, (int)frame->length);
     if (err == ESP_OK) {
-        int written = esp_http_client_write(client, (const char *)frame->data, (int)frame->length);
-        if (written != (int)frame->length) err = ESP_FAIL;
+        size_t total_written = 0;
+        while (total_written < frame->length) {
+            size_t remaining = frame->length - total_written;
+            int written = esp_http_client_write(
+                client,
+                (const char *)frame->data + total_written,
+                (int)remaining);
+            if (written <= 0) {
+                err = ESP_FAIL;
+                break;
+            }
+            total_written += (size_t)written;
+        }
     }
     if (err == ESP_OK) {
         int64_t content_length = esp_http_client_fetch_headers(client);
-        (void)content_length;
-        *http_status = esp_http_client_get_status_code(client);
+        if (content_length < 0) {
+            err = ESP_FAIL;
+        } else {
+            *http_status = esp_http_client_get_status_code(client);
+            if (*http_status < 200 || *http_status >= 300) {
+                ESP_LOGW("rava_backend", "Snapshot upload rejected with HTTP status %d",
+                         *http_status);
+                err = ESP_FAIL;
+            }
+        }
     }
     esp_http_client_close(client);
     esp_http_client_cleanup(client);

@@ -27,9 +27,21 @@ Build RAVA as a connected robot with an ESP32-S3 controller, an OV3660 camera, a
 7. Connect the Android app to the backend.
 8. Add voice features and robot drive control only after safe stop and power behavior are tested.
 
+## Backend selection note
+TrailCamHub was reviewed as a possible reference. It is not a drop-in backend for the OV3660 path: its open-source firmware is a bridge for separate TrailCam Go-compatible cameras, and its optional AWS backend expects a hub check-in/media-catalog workflow rather than a generic JPEG upload. See [TrailCamHub compatibility assessment](trailcamhub-compatibility.md). Keep backend selection and the upload API contract open until one is explicitly chosen.
+
 ## Important constraints
 - Do not guess GPIO assignments from a different ESP32-S3 board. Record the exact board schematic/pinout first.
 - Do not power the cellular modem from an ESP32 GPIO or an undersized 3.3 V rail. Follow the modem carrier board's power requirements and allow for transmit-current peaks.
 - Do not commit SIM PINs, Wi-Fi passwords, API keys, tokens, or private certificates.
 - Do not expose an unauthenticated camera or control endpoint to the internet.
 - This document is a plan, not a claim that the firmware or hardware has already been tested.
+
+
+## Hardware validation update — 2026-12-02
+
+The first physical-board smoke test of the normal integrated firmware has now passed for initial boot and camera capture. The application reported revision `492e7c6`; the 8 MB PSRAM self-test passed; the OV3660 was identified by PID `0x3660`, initialized, and produced one 640×480 JPEG snapshot (7,127 bytes).
+
+This validates only the initial local camera path. Repeated-capture stability, sustained uptime, audio, A7670E/Rightel connectivity, HTTPS backend upload, and remote monitoring remain untested. The normal profile continues to disable audio and cellular. See the detailed evidence and limitations in [the 2026-12-02 hardware smoke-test report](hardware-validation/2026-12-02-esp32s3-ov3660-smoke-test.md).
+
+The report also preserves the observed `ov3640: Mismatch PID=0x3660` diagnostic and a later `POWERON` boot banner without assigning an unsupported cause. This document's architecture remains a target design; the successful smoke test does not imply that the full end-to-end system is complete.
