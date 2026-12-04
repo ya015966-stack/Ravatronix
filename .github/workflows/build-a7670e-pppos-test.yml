@@ -43,13 +43,37 @@ jobs:
 
             idf.py -B build-pppos-test -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.pppos-test" -D SDKCONFIG="build-pppos-test/sdkconfig" reconfigure
 
+            echo "=== Effective modem/camera sdkconfig values ==="
+            grep -E 'RAVA_(ENABLE_CELLULAR|MODEM_ELECTRICAL_CONFIRMED|ENABLE_MODEM_AT_DIAGNOSTIC|MODEM_APN|ENABLE_CAMERA|CAMERA_PINMAP_CONFIRMED)' build-pppos-test/sdkconfig || true
+
             echo "=== Verify isolated PPPoS profile ==="
-            grep "^CONFIG_RAVA_ENABLE_CELLULAR=y$" build-pppos-test/sdkconfig
-            grep "^CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y$" build-pppos-test/sdkconfig
-            grep "^# CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC is not set$" build-pppos-test/sdkconfig
-            grep -F 'CONFIG_RAVA_MODEM_APN="RighTel.MNC020.MCC432.GPRS"' build-pppos-test/sdkconfig
-            grep "^CONFIG_RAVA_ENABLE_CAMERA=y$" build-pppos-test/sdkconfig
-            grep "^CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED=y$" build-pppos-test/sdkconfig
+            python - <<'PY'
+            from pathlib import Path
+            import re
+
+            cfg = Path("build-pppos-test/sdkconfig").read_text()
+            required = {
+                "CONFIG_RAVA_ENABLE_CELLULAR": "y",
+                "CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED": "y",
+                "CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC": "n",
+                "CONFIG_RAVA_MODEM_APN": '"RighTel.MNC020.MCC432.GPRS"',
+                "CONFIG_RAVA_ENABLE_CAMERA": "y",
+                "CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED": "y",
+            }
+            values = {}
+            for line in cfg.splitlines():
+                if line.startswith("CONFIG_") and "=" in line:
+                    key, value = line.split("=", 1)
+                    values[key] = value
+                elif line.startswith("# CONFIG_") and line.endswith(" is not set"):
+                    values[line[2:].split(" is not set", 1)[0]] = "n"
+
+            for key, expected in required.items():
+                actual = values.get(key)
+                print(f"{key}: expected={expected!r}, actual={actual!r}")
+                if actual != expected:
+                    raise SystemExit(f"Invalid effective sdkconfig value for {key}")
+            PY
 
             idf.py -B build-pppos-test -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.pppos-test" -D SDKCONFIG="build-pppos-test/sdkconfig" build
 
