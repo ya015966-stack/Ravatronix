@@ -56,3 +56,9 @@ bool network_probe_policy_http_status_is_success(int status_code)
 {
     return status_code >= 200 && status_code < 300;
 }
+
+bool network_probe_policy_clock_is_valid(int64_t unix_time_seconds)
+{
+    /* Reject unset clocks and dates before 2025-01-01 before TLS validation. */
+    return unix_time_seconds >= 1735689600LL;
+}
