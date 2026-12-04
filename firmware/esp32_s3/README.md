@@ -9,7 +9,7 @@ cellular startup remain disabled until their hardware-specific checks pass.
 - OV3660 one-shot JPEG capture using PSRAM frame buffers.
 - Independent I2S microphone capture and MAX98357A playback interfaces.
 - A7670E UART/PPPoS cellular networking integration.
-- One-shot post-PPP DNS resolution and HTTPS/TLS connectivity probe (enabled only in the dedicated PPPoS test profile).
+- One-shot post-PPP DNS resolution, SNTP clock synchronization, and HTTPS/TLS connectivity probe with certificate-date validation (enabled only in the dedicated PPPoS test profile).
 - HTTPS snapshot upload client with certificate-bundle validation and a
   runtime bearer token.
 - Serial health and memory diagnostics.
