@@ -1,4 +1,5 @@
 name: Build A7670E AT diagnostic flash package
+# Trigger registration is mirrored on the default branch for GitHub event discovery.
 
 on:
   push:
