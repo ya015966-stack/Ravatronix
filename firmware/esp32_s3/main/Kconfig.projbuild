@@ -62,6 +62,15 @@ menu "Ravatronix firmware"
         depends on RAVA_ENABLE_CELLULAR || RAVA_ENABLE_MODEM_AT_DIAGNOSTIC
         default n
 
+    config RAVA_ENABLE_NETWORK_PROBE
+        bool "Enable one-shot DNS and HTTPS/TLS network probes"
+        depends on RAVA_ENABLE_CELLULAR && RAVA_MODEM_ELECTRICAL_CONFIRMED
+        default n
+        help
+            After PPP obtains an IP address, resolve example.com and issue a
+            small HTTPS GET using the ESP certificate bundle. The response body
+            is not downloaded. This is a diagnostic only, not a camera upload.
+
     config RAVA_MODEM_APN
         string "Cellular APN"
         default ""
