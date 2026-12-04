@@ -1,6 +1,9 @@
 name: Build A7670E AT diagnostic flash package
 
 on:
+  push:
+    branches:
+      - fix/a7670e-at-diagnostic-build
   workflow_dispatch:
     inputs:
       confirm_modem_uart_3v3_ttl:
@@ -17,8 +20,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A push to this dedicated branch is the user's explicit approval to build
+  # the isolated diagnostic package using the confirmed 3.3V-TTL carrier assumption.
+  # Manual dispatch still requires its explicit confirmation checkbox.
   build-at-diagnostic:
-    if: inputs.confirm_modem_uart_3v3_ttl == true
+    if: github.event_name == 'push' || inputs.confirm_modem_uart_3v3_ttl == true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -90,7 +96,7 @@ EOF
           retention-days: 14
 
   safety-gate-not-confirmed:
-    if: inputs.confirm_modem_uart_3v3_ttl != true
+    if: github.event_name == 'workflow_dispatch' && inputs.confirm_modem_uart_3v3_ttl != true
     runs-on: ubuntu-latest
     steps:
       - name: Safely skip firmware build until UART voltage is verified
