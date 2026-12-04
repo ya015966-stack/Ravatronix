@@ -1,5 +1,4 @@
 #include <netdb.h>
-#include <string.h>
 #include <sys/socket.h>
 
 #include "esp_err.h"
