@@ -50,9 +50,16 @@ menu "Ravatronix firmware"
         help
             Requires verified carrier-board power and UART logic levels.
 
+    config RAVA_ENABLE_MODEM_AT_DIAGNOSTIC
+        bool "Enable read-only A7670E AT preflight"
+        default n
+        help
+            Runs AT, ATI, SIM, signal and registration queries only.
+            Requires the modem electrical safety gate. Does not enable PPP.
+
     config RAVA_MODEM_ELECTRICAL_CONFIRMED
         bool "A7670E carrier power and UART levels verified"
-        depends on RAVA_ENABLE_CELLULAR
+        depends on RAVA_ENABLE_CELLULAR || RAVA_ENABLE_MODEM_AT_DIAGNOSTIC
         default n
 
     config RAVA_MODEM_APN
