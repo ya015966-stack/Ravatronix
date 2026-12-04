@@ -211,3 +211,31 @@ def test_normal_build_publishes_separate_nvs_preserving_flash_parts():
     assert "0x8000  partition-table.bin" in source
     assert "0x10000 ravatronix_firmware.bin" in source
     assert "Do not use erase_flash or full-chip erase." in source
+
+
+
+def test_modem_at_diagnostic_keeps_uart_open_and_enters_interactive_passthrough():
+    source = (
+        ROOT / "components" / "modem_at_diagnostic" / "modem_at_diagnostic.c"
+    ).read_text()
+    header = (
+        ROOT / "components" / "modem_at_diagnostic" / "include" / "modem_at_diagnostic.h"
+    ).read_text()
+
+    assert "modem_at_passthrough_start" in source
+    assert "xTaskCreate" in source
+    assert "getchar()" in source
+    assert "uart_read_bytes" in source
+    assert "uart_write_bytes" in source
+    assert "uart_driver_delete" not in source
+    assert "modem_at_passthrough_start" in header
+
+
+def test_modem_at_diagnostic_retries_initial_at_without_disabling_passthrough():
+    source = (
+        ROOT / "components" / "modem_at_diagnostic" / "modem_at_diagnostic.c"
+    ).read_text()
+    assert "MODEM_AT_STARTUP_DELAY_MS" in source
+    assert "MODEM_AT_MAX_AT_ATTEMPTS" in source
+    assert "AT passthrough remains available" in source
+    assert "CONFIG_RAVA_ENABLE_CELLULAR" not in source

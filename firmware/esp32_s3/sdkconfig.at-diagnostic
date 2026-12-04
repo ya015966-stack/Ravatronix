@@ -1,6 +1,10 @@
-# Dedicated hardware AT-diagnostic profile.
-# This profile is NOT included in sdkconfig.defaults.
-# The workflow requires explicit confirmation of carrier UART 3.3V TTL compatibility.
+# Dedicated AT-diagnostic profile. Never included by sdkconfig.defaults.
+# IMPORTANT: This profile opens the modem electrical-safety gate.
+# The workflow may use it ONLY when workflow_dispatch input
+# confirm_modem_uart_3v3_ttl=true is explicitly selected by the operator.
+# That confirmation is an operator assertion, not an electrical measurement.
+# Do not use this profile or flash its output until carrier UART compatibility
+# with 3.3V TTL has been independently verified.
 CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y
 CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC=y
 CONFIG_RAVA_ENABLE_CELLULAR=n

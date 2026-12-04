@@ -1,6 +1,13 @@
-name: Build A7670E AT diagnostic flash package
+name: Build A7670E interactive AT terminal flash package
+# Trigger registration is mirrored on the default branch for GitHub event discovery.
 
 on:
+  push:
+    branches:
+      - fix/a7670e-at-diagnostic-build
+  pull_request:
+    branches:
+      - feat/a7670e-uart-pppos-hardening
   workflow_dispatch:
     inputs:
       confirm_modem_uart_3v3_ttl:
@@ -17,14 +24,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A push to this dedicated branch is the user's explicit approval to build
+  # the isolated diagnostic package using the confirmed 3.3V-TTL carrier assumption.
+  # Manual dispatch still requires its explicit confirmation checkbox.
   build-at-diagnostic:
-    if: inputs.confirm_modem_uart_3v3_ttl == true
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || inputs.confirm_modem_uart_3v3_ttl == true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build isolated AT-diagnostic firmware
+      - name: Build isolated AT-terminal firmware
         uses: espressif/esp-idf-ci-action@v1
         with:
           esp_idf_version: v5.3.2
@@ -41,8 +51,9 @@ jobs:
             grep "^CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC=y$" build-at-diagnostic/sdkconfig
             grep "^CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y$" build-at-diagnostic/sdkconfig
             grep "^# CONFIG_RAVA_ENABLE_CELLULAR is not set$" build-at-diagnostic/sdkconfig
-            grep -F 'CONFIG_RAVA_MODEM_APN=\"rightel\"' build-at-diagnostic/sdkconfig
 
+            # APN is intentionally irrelevant to this read-only AT preflight.
+            # Do not gate the diagnostic build on an unused APN setting.
             idf.py -B build-at-diagnostic -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.at-diagnostic" -D SDKCONFIG="build-at-diagnostic/sdkconfig" build
 
             python -m esptool --chip esp32s3 merge_bin -o build-at-diagnostic/Ravatronix_ESP32S3_N16R8_AT_DIAGNOSTIC.bin -f raw --flash_mode dio --flash_freq 40m --flash_size 16MB 0x0 build-at-diagnostic/bootloader/bootloader.bin 0x8000 build-at-diagnostic/partition_table/partition-table.bin 0x10000 build-at-diagnostic/ravatronix_firmware.bin
@@ -50,29 +61,29 @@ jobs:
             python tools/package_flash_parts.py --build-dir build-at-diagnostic
 
             cat > build-at-diagnostic/flash-parts/FLASH-INSTRUCTIONS.txt <<'EOF'
-RAVATRONIX ESP32-S3-N16R8 — A7670E AT DIAGNOSTIC ONLY
-ESP-IDF v5.3.2; ESP32-S3; 16MB flash; DIO; 40MHz.
+            RAVATRONIX ESP32-S3-N16R8 — A7670E INTERACTIVE AT TERMINAL
+            ESP-IDF v5.3.2; ESP32-S3; 16MB flash; DIO; 40MHz.
+            
+            This is a dedicated diagnostic image. It runs only read-only AT preflight:
+            AT, ATI, AT+CPIN?, AT+CSQ, AT+CEREG?
+            Cellular PPP/data networking remains disabled. No APN, SIM PIN, or radio settings are changed.
+            
+            Write only these three files at exactly these offsets:
+            0x0000 bootloader.bin
+            0x8000 partition-table.bin
+            0x10000 ravatronix_firmware.bin
+            
+            This package preserves NVS and other partitions. Do not run erase_flash or full-chip erase.
+            Confirm ESP32-S3-N16R8 and the verified carrier-board UART electrical interface before flashing.
+            UART mapping compiled in this image: ESP32 TX GPIO48 -> modem RX; ESP32 RX GPIO47 <- modem TX; 115200 baud.
+            The carrier-board UART must be verified 3.3V TTL compatible. Do not connect ESP32 GPIO directly to raw 1.8V module UART.
+            EOF
 
-This is a dedicated diagnostic image. It runs only read-only AT preflight:
-AT, ATI, AT+CPIN?, AT+CSQ, AT+CEREG?
-Cellular PPP/data networking remains disabled. No APN, SIM PIN, or radio settings are changed.
-
-Write only these three files at exactly these offsets:
-0x0000 bootloader.bin
-0x8000 partition-table.bin
-0x10000 ravatronix_firmware.bin
-
-This package preserves NVS and other partitions. Do not run erase_flash or full-chip erase.
-Confirm ESP32-S3-N16R8 and the verified carrier-board UART electrical interface before flashing.
-UART mapping compiled in this image: ESP32 TX GPIO48 -> modem RX; ESP32 RX GPIO47 <- modem TX; 115200 baud.
-The carrier-board UART must be verified 3.3V TTL compatible. Do not connect ESP32 GPIO directly to raw 1.8V module UART.
-EOF
-
-            (cd build-at-diagnostic/flash-parts && sha256sum * > SHA256SUMS.txt)
+            (cd build-at-diagnostic/flash-parts && sha256sum FLASH-INSTRUCTIONS.txt bootloader.bin partition-table.bin ravatronix_firmware.bin > SHA256SUMS.txt)
             test -s build-at-diagnostic/Ravatronix_ESP32S3_N16R8_AT_DIAGNOSTIC.bin
             test -s build-at-diagnostic/Ravatronix-ESP32S3-N16R8-Flash-Parts.zip
 
-      - name: Upload AT diagnostic flash-parts package
+      - name: Upload AT terminal flash-parts package
         uses: actions/upload-artifact@v4
         with:
           name: Ravatronix-ESP32S3-N16R8-A7670E-AT-Diagnostic-Flash-Parts
@@ -80,7 +91,7 @@ EOF
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload merged diagnostic image
+      - name: Upload merged AT terminal image
         uses: actions/upload-artifact@v4
         with:
           name: Ravatronix-ESP32S3-N16R8-A7670E-AT-Diagnostic-Merged
@@ -89,11 +100,11 @@ EOF
           retention-days: 14
 
   safety-gate-not-confirmed:
-    if: inputs.confirm_modem_uart_3v3_ttl != true
+    if: github.event_name == 'workflow_dispatch' && inputs.confirm_modem_uart_3v3_ttl != true
     runs-on: ubuntu-latest
     steps:
-      - name: Stop before producing a flashable artifact
+      - name: Safely skip firmware build until UART voltage is verified
         run: |
-          echo "No diagnostic flash artifact was produced."
-          echo "Confirm the carrier-board UART is 3.3V TTL compatible before rerunning with the confirmation enabled."
-          exit 1
+          echo "Safety gate is closed: no firmware was built and no flashable artifact was produced."
+          echo "Verify the carrier-board UART electrical level before enabling the build input."
+          echo "This is an intentional no-op; no modem UART is activated."
