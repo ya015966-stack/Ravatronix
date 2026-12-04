@@ -16,7 +16,7 @@ def test_pppos_build_workflow_checks_effective_profile_and_keeps_nvs():
     assert "sdkconfig.pppos-test" in workflow
     assert 'CONFIG_RAVA_ENABLE_CELLULAR=y' in workflow
     assert 'CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC is not set' in workflow
-    assert 'CONFIG_RAVA_MODEM_APN="RighTel.MNC020.MCC432.GPRS"' in workflow
+    assert r'CONFIG_RAVA_MODEM_APN=\"RighTel.MNC020.MCC432.GPRS\"' in workflow
     assert "0x0000 bootloader.bin" in workflow
     assert "0x8000 partition-table.bin" in workflow
     assert "0x10000 ravatronix_firmware.bin" in workflow
