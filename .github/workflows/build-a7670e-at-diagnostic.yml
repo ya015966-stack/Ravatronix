@@ -92,8 +92,8 @@ EOF
     if: inputs.confirm_modem_uart_3v3_ttl != true
     runs-on: ubuntu-latest
     steps:
-      - name: Stop before producing a flashable artifact
+      - name: Safely skip firmware build until UART voltage is verified
         run: |
-          echo "No diagnostic flash artifact was produced."
-          echo "Confirm the carrier-board UART is 3.3V TTL compatible before rerunning with the confirmation enabled."
-          exit 1
+          echo "Safety gate is closed: no firmware was built and no flashable artifact was produced."
+          echo "Verify the carrier-board UART electrical level before enabling the build input."
+          echo "This run is intentionally successful so a manual preflight without confirmation is not reported as a workflow failure."
