@@ -4,9 +4,10 @@ on:
   push:
     branches:
       - feat/a7670e-pppos-test-firmware
+      - feat/network-probe-build8
   pull_request:
     branches:
-      - fix/a7670e-at-diagnostic-build
+      - feat/a7670e-pppos-test-firmware
   workflow_dispatch:
     inputs:
       confirm_modem_uart_3v3_ttl:
