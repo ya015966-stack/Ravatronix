@@ -118,8 +118,9 @@ static void network_probe_task(void *arg)
 
     uint32_t https_elapsed_ms = 0;
     int http_status = 0;
+    const bool https_attempted = (clock_err == ESP_OK);
     esp_err_t https_err = ESP_ERR_INVALID_STATE;
-    if (clock_err == ESP_OK) {
+    if (https_attempted) {
         https_err = network_probe_https_get(NETWORK_PROBE_HTTPS_URL,
                                             &https_elapsed_ms, &http_status);
     } else {
@@ -133,11 +134,12 @@ static void network_probe_task(void *arg)
     ESP_LOGI(TAG, "Probe summary dns=%s clock=%s https_tls=%s ppp_after=%s heap_before=%u heap_after=%u",
              dns_err == ESP_OK ? "PASS" : "FAIL",
              clock_err == ESP_OK ? "VALID" : "INVALID",
-             https_err == ESP_OK ? "PASS" : "FAIL",
+             !https_attempted ? "SKIPPED" : (https_err == ESP_OK ? "PASS" : "FAIL"),
              ppp_still_ready ? "ONLINE" : "OFFLINE",
              (unsigned)heap_before, (unsigned)heap_after);
 
-    if (dns_err != ESP_OK || https_err != ESP_OK || !ppp_still_ready) {
+    if (dns_err != ESP_OK || clock_err != ESP_OK ||
+        (https_attempted && https_err != ESP_OK) || !ppp_still_ready) {
         ESP_LOGW(TAG, "One or more network checks did not pass; PPP supervisor remains responsible for reconnect");
     }
 
