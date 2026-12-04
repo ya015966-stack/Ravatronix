@@ -1,4 +1,4 @@
-name: Build A7670E AT diagnostic flash package
+name: Build A7670E interactive AT terminal flash package
 # Trigger registration is mirrored on the default branch for GitHub event discovery.
 
 on:
@@ -34,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build isolated AT-diagnostic firmware
+      - name: Build isolated AT-terminal firmware
         uses: espressif/esp-idf-ci-action@v1
         with:
           esp_idf_version: v5.3.2
@@ -61,7 +61,7 @@ jobs:
             python tools/package_flash_parts.py --build-dir build-at-diagnostic
 
             cat > build-at-diagnostic/flash-parts/FLASH-INSTRUCTIONS.txt <<'EOF'
-            RAVATRONIX ESP32-S3-N16R8 — A7670E AT DIAGNOSTIC ONLY
+            RAVATRONIX ESP32-S3-N16R8 — A7670E INTERACTIVE AT TERMINAL
             ESP-IDF v5.3.2; ESP32-S3; 16MB flash; DIO; 40MHz.
             
             This is a dedicated diagnostic image. It runs only read-only AT preflight:
@@ -83,7 +83,7 @@ jobs:
             test -s build-at-diagnostic/Ravatronix_ESP32S3_N16R8_AT_DIAGNOSTIC.bin
             test -s build-at-diagnostic/Ravatronix-ESP32S3-N16R8-Flash-Parts.zip
 
-      - name: Upload AT diagnostic flash-parts package
+      - name: Upload AT terminal flash-parts package
         uses: actions/upload-artifact@v4
         with:
           name: Ravatronix-ESP32S3-N16R8-A7670E-AT-Diagnostic-Flash-Parts
@@ -91,7 +91,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload merged diagnostic image
+      - name: Upload merged AT terminal image
         uses: actions/upload-artifact@v4
         with:
           name: Ravatronix-ESP32S3-N16R8-A7670E-AT-Diagnostic-Merged
