@@ -47,33 +47,21 @@ jobs:
             grep -E 'RAVA_(ENABLE_CELLULAR|MODEM_ELECTRICAL_CONFIRMED|ENABLE_MODEM_AT_DIAGNOSTIC|MODEM_APN|ENABLE_CAMERA|CAMERA_PINMAP_CONFIRMED)' build-pppos-test/sdkconfig || true
 
             echo "=== Verify isolated PPPoS profile ==="
-            python - <<'PY'
-            from pathlib import Path
-            import re
-
-            cfg = Path("build-pppos-test/sdkconfig").read_text()
-            required = {
-                "CONFIG_RAVA_ENABLE_CELLULAR": "y",
-                "CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED": "y",
-                "CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC": "n",
-                "CONFIG_RAVA_MODEM_APN": '"RighTel.MNC020.MCC432.GPRS"',
-                "CONFIG_RAVA_ENABLE_CAMERA": "y",
-                "CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED": "y",
+            cfg="build-pppos-test/sdkconfig"
+            require_config() {
+              expected="$1"
+              if ! grep -Fqx "$expected" "$cfg"; then
+                echo "::error::Missing expected sdkconfig entry: $expected"
+                return 1
+              fi
+              echo "OK: $expected"
             }
-            values = {}
-            for line in cfg.splitlines():
-                if line.startswith("CONFIG_") and "=" in line:
-                    key, value = line.split("=", 1)
-                    values[key] = value
-                elif line.startswith("# CONFIG_") and line.endswith(" is not set"):
-                    values[line[2:].split(" is not set", 1)[0]] = "n"
-
-            for key, expected in required.items():
-                actual = values.get(key)
-                print(f"{key}: expected={expected!r}, actual={actual!r}")
-                if actual != expected:
-                    raise SystemExit(f"Invalid effective sdkconfig value for {key}")
-            PY
+            require_config 'CONFIG_RAVA_ENABLE_CELLULAR=y'
+            require_config 'CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y'
+            require_config '# CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC is not set'
+            require_config 'CONFIG_RAVA_MODEM_APN="RighTel.MNC020.MCC432.GPRS"'
+            require_config 'CONFIG_RAVA_ENABLE_CAMERA=y'
+            require_config 'CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED=y'
 
             idf.py -B build-pppos-test -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.pppos-test" -D SDKCONFIG="build-pppos-test/sdkconfig" build
 
