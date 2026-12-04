@@ -1,0 +1,115 @@
+name: Build A7670E PPPoS test flash package
+
+on:
+  push:
+    branches:
+      - feat/a7670e-pppos-test-firmware
+  pull_request:
+    branches:
+      - fix/a7670e-at-diagnostic-build
+  workflow_dispatch:
+    inputs:
+      confirm_modem_uart_3v3_ttl:
+        description: "Confirm the carrier-board UART pins are 3.3V TTL compatible (not raw 1.8V module UART)"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ravatronix-pppos-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-pppos-test:
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || inputs.confirm_modem_uart_3v3_ttl == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build isolated PPPoS hardware-test firmware
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.3.2
+          target: esp32s3
+          path: firmware/esp32_s3
+          command: |
+            set -euo pipefail
+            python -m pip install pytest
+            python -m pytest tests/host -q
+
+            idf.py -B build-pppos-test -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.pppos-test" -D SDKCONFIG="build-pppos-test/sdkconfig" reconfigure
+
+            echo "=== Verify isolated PPPoS profile ==="
+            grep "^CONFIG_RAVA_ENABLE_CELLULAR=y$" build-pppos-test/sdkconfig
+            grep "^CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y$" build-pppos-test/sdkconfig
+            grep "^# CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC is not set$" build-pppos-test/sdkconfig
+            grep -F 'CONFIG_RAVA_MODEM_APN="RighTel.MNC020.MCC432.GPRS"' build-pppos-test/sdkconfig
+            grep "^CONFIG_RAVA_ENABLE_CAMERA=y$" build-pppos-test/sdkconfig
+            grep "^CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED=y$" build-pppos-test/sdkconfig
+
+            idf.py -B build-pppos-test -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.pppos-test" -D SDKCONFIG="build-pppos-test/sdkconfig" build
+
+            python -m esptool --chip esp32s3 merge_bin -o build-pppos-test/Ravatronix_ESP32S3_N16R8_A7670E_PPPOS_TEST.bin -f raw --flash_mode dio --flash_freq 40m --flash_size 16MB 0x0 build-pppos-test/bootloader/bootloader.bin 0x8000 build-pppos-test/partition_table/partition-table.bin 0x10000 build-pppos-test/ravatronix_firmware.bin
+
+            mkdir -p build-pppos-test/flash-parts
+            cp build-pppos-test/bootloader/bootloader.bin build-pppos-test/flash-parts/bootloader.bin
+            cp build-pppos-test/partition_table/partition-table.bin build-pppos-test/flash-parts/partition-table.bin
+            cp build-pppos-test/ravatronix_firmware.bin build-pppos-test/flash-parts/ravatronix_firmware.bin
+
+            cat > build-pppos-test/flash-parts/FLASH-INSTRUCTIONS.txt <<'EOF'
+            RAVATRONIX ESP32-S3-N16R8 — A7670E PPPoS TEST
+            ESP-IDF v5.3.2; ESP32-S3; 16MB flash; DIO; 40MHz.
+
+            This is a hardware-test build. PPPoS owns modem UART1.
+            The interactive AT passthrough is disabled in this profile.
+            Camera OV3660 remains enabled; audio remains disabled.
+            APN: RighTel.MNC020.MCC432.GPRS
+
+            Write only these three files at exactly these offsets:
+            0x0000 bootloader.bin
+            0x8000 partition-table.bin
+            0x10000 ravatronix_firmware.bin
+
+            This package preserves NVS and other partitions. Do not use erase_flash
+            or full-chip erase. Do not overwrite NVS or storage.
+            UART mapping: ESP32 TX GPIO48 -> modem RX; ESP32 RX GPIO47 <- modem TX;
+            115200 baud. Carrier UART must be 3.3V TTL compatible. Never connect
+            ESP32 GPIO directly to the raw 1.8V module UART.
+
+            First boot should log modem registration, PPP data-mode entry, and
+            IP_EVENT_PPP_GOT_IP when successful. PPP IP on ESP32 is the key test;
+            the modem's earlier AT+CGPADDR address alone is not this confirmation.
+            EOF
+
+            (cd build-pppos-test/flash-parts && sha256sum FLASH-INSTRUCTIONS.txt bootloader.bin partition-table.bin ravatronix_firmware.bin > SHA256SUMS.txt && zip -q ../Ravatronix-ESP32S3-N16R8-A7670E-PPPoS-Test-Flash-Parts.zip FLASH-INSTRUCTIONS.txt SHA256SUMS.txt bootloader.bin partition-table.bin ravatronix_firmware.bin)
+
+            test -s build-pppos-test/Ravatronix_ESP32S3_N16R8_A7670E_PPPOS_TEST.bin
+            test -s build-pppos-test/Ravatronix-ESP32S3-N16R8-A7670E-PPPoS-Test-Flash-Parts.zip
+
+      - name: Upload PPPoS test flash parts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ravatronix-ESP32S3-N16R8-A7670E-PPPoS-Test-Flash-Parts
+          path: firmware/esp32_s3/build-pppos-test/flash-parts/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload merged PPPoS test image
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ravatronix-ESP32S3-N16R8-A7670E-PPPoS-Test-Merged
+          path: firmware/esp32_s3/build-pppos-test/Ravatronix_ESP32S3_N16R8_A7670E_PPPOS_TEST.bin
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload PPPoS test ZIP package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ravatronix-ESP32S3-N16R8-A7670E-PPPoS-Test-ZIP
+          path: firmware/esp32_s3/build-pppos-test/Ravatronix-ESP32S3-N16R8-A7670E-PPPoS-Test-Flash-Parts.zip
+          if-no-files-found: error
+          retention-days: 14
