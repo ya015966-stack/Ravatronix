@@ -41,8 +41,9 @@ jobs:
             grep "^CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC=y$" build-at-diagnostic/sdkconfig
             grep "^CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y$" build-at-diagnostic/sdkconfig
             grep "^# CONFIG_RAVA_ENABLE_CELLULAR is not set$" build-at-diagnostic/sdkconfig
-            grep -F 'CONFIG_RAVA_MODEM_APN=\"rightel\"' build-at-diagnostic/sdkconfig
 
+            # APN is intentionally irrelevant to this read-only AT preflight.
+            # Do not gate the diagnostic build on an unused APN setting.
             idf.py -B build-at-diagnostic -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.at-diagnostic" -D SDKCONFIG="build-at-diagnostic/sdkconfig" build
 
             python -m esptool --chip esp32s3 merge_bin -o build-at-diagnostic/Ravatronix_ESP32S3_N16R8_AT_DIAGNOSTIC.bin -f raw --flash_mode dio --flash_freq 40m --flash_size 16MB 0x0 build-at-diagnostic/bootloader/bootloader.bin 0x8000 build-at-diagnostic/partition_table/partition-table.bin 0x10000 build-at-diagnostic/ravatronix_firmware.bin
@@ -92,8 +93,8 @@ EOF
     if: inputs.confirm_modem_uart_3v3_ttl != true
     runs-on: ubuntu-latest
     steps:
-      - name: Stop before producing a flashable artifact
+      - name: Safely skip firmware build until UART voltage is verified
         run: |
-          echo "No diagnostic flash artifact was produced."
-          echo "Confirm the carrier-board UART is 3.3V TTL compatible before rerunning with the confirmation enabled."
-          exit 1
+          echo "Safety gate is closed: no firmware was built and no flashable artifact was produced."
+          echo "Verify the carrier-board UART electrical level before enabling the build input."
+          echo "This is an intentional no-op; no modem UART is activated."
