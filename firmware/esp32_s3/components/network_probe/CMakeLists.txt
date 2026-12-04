@@ -4,4 +4,4 @@ idf_component_register(SRCS
                            "https_probe.c"
                            "network_probe_policy.c"
                        INCLUDE_DIRS "include" "."
-                       REQUIRES network_service esp_http_client mbedtls esp_timer esp_system lwip)
+                       REQUIRES network_service esp_http_client mbedtls esp_timer esp_system lwip freertos log)
