@@ -45,10 +45,11 @@ jobs:
             idf.py -B build-pppos-test -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.pppos-test" -D SDKCONFIG="build-pppos-test/sdkconfig" reconfigure
 
             echo "=== Effective modem/camera sdkconfig values ==="
-            grep -E "RAVA_(ENABLE_CELLULAR|MODEM_ELECTRICAL_CONFIRMED|ENABLE_MODEM_AT_DIAGNOSTIC|MODEM_APN|ENABLE_CAMERA|CAMERA_PINMAP_CONFIRMED)" build-pppos-test/sdkconfig || true
+            grep -E "RAVA_(ENABLE_CELLULAR|ENABLE_NETWORK_PROBE|MODEM_ELECTRICAL_CONFIRMED|ENABLE_MODEM_AT_DIAGNOSTIC|MODEM_APN|ENABLE_CAMERA|CAMERA_PINMAP_CONFIRMED)" build-pppos-test/sdkconfig || true
 
             echo "=== Verify isolated PPPoS profile ==="
             grep -Fqx "CONFIG_RAVA_ENABLE_CELLULAR=y" build-pppos-test/sdkconfig
+            grep -Fqx "CONFIG_RAVA_ENABLE_NETWORK_PROBE=y" build-pppos-test/sdkconfig
             grep -Fqx "CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y" build-pppos-test/sdkconfig
             grep -Fqx "# CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC is not set" build-pppos-test/sdkconfig
             grep -Fqx "CONFIG_RAVA_MODEM_APN=\"RighTel.MNC020.MCC432.GPRS\"" build-pppos-test/sdkconfig
