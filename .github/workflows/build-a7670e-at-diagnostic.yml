@@ -77,7 +77,7 @@ jobs:
             Confirm ESP32-S3-N16R8 and the verified carrier-board UART electrical interface before flashing.
             UART mapping compiled in this image: ESP32 TX GPIO48 -> modem RX; ESP32 RX GPIO47 <- modem TX; 115200 baud.
             The carrier-board UART must be verified 3.3V TTL compatible. Do not connect ESP32 GPIO directly to raw 1.8V module UART.
-EOF
+            EOF
 
             (cd build-at-diagnostic/flash-parts && sha256sum * > SHA256SUMS.txt)
             test -s build-at-diagnostic/Ravatronix_ESP32S3_N16R8_AT_DIAGNOSTIC.bin
