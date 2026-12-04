@@ -41,7 +41,7 @@ jobs:
             grep "^CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC=y$" build-at-diagnostic/sdkconfig
             grep "^CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y$" build-at-diagnostic/sdkconfig
             grep "^# CONFIG_RAVA_ENABLE_CELLULAR is not set$" build-at-diagnostic/sdkconfig
-            grep "^CONFIG_RAVA_MODEM_APN=\\"rightel\\"$" build-at-diagnostic/sdkconfig
+            grep -F 'CONFIG_RAVA_MODEM_APN=\"rightel\"' build-at-diagnostic/sdkconfig
 
             idf.py -B build-at-diagnostic -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.at-diagnostic" -D SDKCONFIG="build-at-diagnostic/sdkconfig" build
 
