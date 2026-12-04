@@ -2,6 +2,8 @@
 #include <stddef.h>
 #include <string.h>
 
+#include "network_probe_policy.h"
+
 bool network_probe_policy_should_start(bool ppp_ready, bool already_running)
 {
     return ppp_ready && !already_running;
