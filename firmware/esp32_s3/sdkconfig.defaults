@@ -17,4 +17,9 @@ CONFIG_RAVA_ENABLE_CAMERA=y
 CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED=y
 CONFIG_RAVA_ENABLE_AUDIO=n
 CONFIG_RAVA_ENABLE_CELLULAR=n
+# Dedicated PR test profile: run read-only AT preflight at boot.
+# UART pins follow the previously validated ESP32-S3 wiring (TX48/RX47);
+# carrier-board 7-pin interface matches the documented 3.3V TTL core-board family.
+CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y
+CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC=y
 CONFIG_RAVA_MODEM_APN="rightel"
