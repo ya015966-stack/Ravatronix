@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - fix/a7670e-at-diagnostic-build
+  pull_request:
+    branches:
+      - feat/a7670e-uart-pppos-hardening
   workflow_dispatch:
     inputs:
       confirm_modem_uart_3v3_ttl:
@@ -24,7 +27,7 @@ jobs:
   # the isolated diagnostic package using the confirmed 3.3V-TTL carrier assumption.
   # Manual dispatch still requires its explicit confirmation checkbox.
   build-at-diagnostic:
-    if: github.event_name == 'push' || inputs.confirm_modem_uart_3v3_ttl == true
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || inputs.confirm_modem_uart_3v3_ttl == true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
