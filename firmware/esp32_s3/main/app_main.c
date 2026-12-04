@@ -20,6 +20,10 @@
 #include "network_service.h"
 #endif
 
+#if CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC && CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED
+#include "modem_at_diagnostic.h"
+#endif
+
 static const char *TAG = "ravatronix";
 
 #if CONFIG_RAVA_ENABLE_CAMERA && CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED
@@ -147,6 +151,17 @@ void app_main(void)
     ESP_LOGI(TAG, "audio service disabled by default configuration");
 #endif
 
+#if CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC && CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED
+    esp_err_t at_err = modem_at_diagnostic_run();
+    if (at_err != ESP_OK) {
+        ESP_LOGE(TAG, "A7670E AT preflight failed: %s", esp_err_to_name(at_err));
+    }
+#elif CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC
+    ESP_LOGW(TAG, "A7670E AT preflight requested but electrical safety gate is closed");
+#else
+    ESP_LOGI(TAG, "A7670E AT diagnostic disabled by default configuration");
+#endif
+
 #if CONFIG_RAVA_ENABLE_CELLULAR && CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED
     esp_err_t net_err = network_service_start();
     if (net_err != ESP_OK) {
@@ -155,7 +170,7 @@ void app_main(void)
 #elif CONFIG_RAVA_ENABLE_CELLULAR
     ESP_LOGW(TAG, "cellular requested but carrier power/UART electrical gate is closed");
 #else
-    ESP_LOGI(TAG, "A7670E service disabled by default configuration");
+    ESP_LOGI(TAG, "A7670E PPP cellular service disabled by default configuration");
 #endif
 
     while (1) {
