@@ -174,3 +174,63 @@ Recommended automation boundaries:
 **No new build-automation dependency is recommended at this stage.** Continue with GitHub Actions for firmware CI and Gradle for Android builds. Reassess Bazel only if build scale or reproducibility problems justify its complexity. Treat OpenBolt as server-node orchestration rather than a device automation solution.
 
 This is a documentation-level assessment, not a workflow change. No firmware, app build scripts, GitHub Actions workflows, or device behavior were modified.
+
+## Deep review: Deployment Automation category
+
+**Source:** Awesome Sysadmin `Deployment Automation` section  
+**Review date:** 2026-12-09  
+**Review status:** Upstream README-level technical review; no tool installed, configured, or run against a Ravatronix server.
+
+### Catalogue scope
+
+This category is about deploying applications and managing server releases. The current catalogue includes Capistrano, CloudSlang, CloudStack, Cobbler, Fabric, FaynoSync, Genesis, munki, and Overcast. These tools do not all solve the same problem: some automate SSH-based application releases, some provision infrastructure, and FaynoSync manages application update distribution.
+
+### Candidate assessment
+
+| Candidate | What upstream documents | Ravatronix fit | Decision |
+|---|---|---|---|
+| Fabric | Python library/CLI for executing commands remotely over SSH; built on Invoke and Paramiko | Could automate a small number of repeatable deployment tasks on a Linux backend host | Best lightweight candidate if we later need SSH-based server deployment; defer until host and deployment steps are known |
+| Capistrano | Ruby/Rake/SSH deployment framework with stages, roles, parallel execution, and a conventional release workflow | Capable, but introduces Ruby/Rake conventions and assumes key-based SSH access; likely more framework than the initial backend needs | Do not adopt now; reconsider only if deployments grow to multiple hosts/stages and the team wants its release conventions |
+| FaynoSync | Self-hosted update API/dashboard for desktop application releases; stores build artifacts in S3-compatible storage and tracks version metadata; README quickstart includes API, MongoDB, Redis, and object storage | Not a ready-made ESP32 OTA solution. Its documented updater ecosystem targets desktop application frameworks; Android native app distribution and ESP32 firmware update flows need separate compatibility/security validation | Do not use for firmware OTA. Defer for Android until its client integration, signing/verification model, hosting cost, and operational dependencies are independently validated |
+| Overcast | SSH-based CLI focused on provisioning and operating DigitalOcean servers/clusters | Provider-specific and unnecessary until Ravatronix has a DigitalOcean host or multi-server fleet | Exclude from current plan |
+| Cobbler | Network installation/provisioning server | Intended for provisioning machines, not deploying the Ravatronix app/backend or updating an ESP32 | Not relevant |
+| CloudStack | Cloud infrastructure management platform | Infrastructure platform rather than a lightweight application release tool | Not relevant to current scale |
+| CloudSlang | Flow-based orchestration for deployed applications | Adds an orchestration layer without a defined workflow requirement | Defer |
+| Genesis | Template framework for multi-environment BOSH deployments | No BOSH environment in the current Ravatronix architecture | Not relevant |
+| munki | Web-server-based package management for macOS clients | Ravatronix targets Android and ESP32, not managed macOS fleets | Not relevant |
+
+### Recommended Ravatronix release architecture
+
+Do not introduce a separate deployment product yet. Keep GitHub Actions as the build/release orchestrator and choose the smallest deployment mechanism that matches the eventual hosting platform.
+
+1. **Backend:** build a versioned immutable artifact or container image; deploy first to staging, run health/readiness checks, then require an explicit production approval.
+2. **Android:** retain Gradle for builds. Treat app signing and distribution as a separate controlled release process; signing credentials must be protected and never printed in CI logs.
+3. **ESP32 firmware:** keep firmware artifacts separate from backend releases. A successful compile is not permission to flash or update a live device. Require artifact integrity checks and a documented hardware validation gate.
+4. **Rollback:** preserve the previous known-good backend release and document a tested rollback path before enabling automated production deployment.
+5. **Access:** if SSH deployment is eventually selected, use a dedicated least-privilege deployment identity, key-based authentication, host-key verification, narrowly scoped commands, and auditable logs. Avoid broad administrator credentials.
+6. **Secrets:** inject credentials through GitHub environment/repository secrets or the hosting platform's secret manager. Never place tokens, private keys, passwords, or signing material in repository files or deployment logs.
+7. **Separation:** a backend deployment must never trigger firmware flashing, modem commands, camera operations, or device-control actions as a side effect.
+
+### Decision
+
+**No new deployment-automation dependency is approved for the current Ravatronix milestone.** Fabric is the most plausible lightweight option if a future Linux host requires scripted SSH deployment. Capistrano is a more structured alternative for a larger multi-stage/multi-server setup. FaynoSync is not approved for ESP32 OTA and is deferred for Android pending a separate client and update-security review.
+
+This review is based on the catalogue and upstream README material, not a security audit or runtime test. No code, workflows, server configuration, Android release configuration, or firmware was changed.
+
+### Next gate
+
+Revisit deployment automation only after the backend hosting target and deployment topology are selected. At that point, compare the host's native deployment mechanism with a minimal Fabric script, and test staging deployment, health checks, rollback, access restrictions, and secret handling before production use.
+
+### Upstream references
+
+- Catalogue: https://github.com/awesome-foss/awesome-sysadmin
+- Fabric: https://github.com/fabric/fabric
+- Capistrano: https://github.com/capistrano/capistrano
+- FaynoSync: https://github.com/ku9nov/faynoSync
+- Overcast: https://github.com/andrewchilds/overcast
+- Cobbler: https://github.com/cobbler/cobbler
+- CloudStack: https://github.com/apache/cloudstack
+- CloudSlang: https://github.com/CloudSlang/score
+- Genesis: https://github.com/genesis-community/genesis
+- munki: https://github.com/munki/munki
+
