@@ -14,6 +14,7 @@ RAVA TRONIX is the software and hardware workspace for the RAVA connected-robot 
 
 - [System architecture](docs/architecture.md) — intended components, data flow, and build order.
 - [Hardware verification checklist](docs/hardware-checklist.md) — checks required before integrating components.
+- [A7670E commissioning record](docs/a7670e-commissioning-record.md) — board-specific power and UART evidence required before modem activation.
 - `firmware/esp32_s3/` — ESP32-S3 firmware workspace.
 
 ## Current status
