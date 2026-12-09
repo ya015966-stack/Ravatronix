@@ -101,3 +101,13 @@ def test_firmware_builds_are_serialized_per_branch():
     workflow = (ROOT.parents[1] / ".github" / "workflows" / "build-ravatronix-firmware.yml").read_text()
     assert "group: ravatronix-firmware-${{ github.ref }}" in workflow
     assert "cancel-in-progress: true" in workflow
+
+
+def test_failed_ppp_mode_transition_destroys_uncommitted_dce_and_allows_retry():
+    source = (ROOT / "components/network_service/network_service.c").read_text()
+    create = source.index("esp_modem_new(&dte, &dce_cfg, s_ppp_netif)")
+    transition = source.index("esp_modem_set_mode(dce, ESP_MODEM_MODE_DATA)", create)
+    destroy = source.index("esp_modem_destroy(dce)", transition)
+    publish = source.index("s_dce = dce", transition)
+    failure_return = source.index("return err;", transition)
+    assert transition < destroy < failure_return < publish
