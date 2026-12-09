@@ -57,3 +57,20 @@ def test_managed_dependencies_are_declared_in_their_component_manifests():
     assert 'espressif/esp32-camera: "2.1.9"' in camera_manifest
     assert 'espressif/esp_modem: "1.4.0"' in network_manifest
     assert not (ROOT / "idf_component.yml").exists()
+
+
+
+def test_modem_stage_profile_builds_cellular_path_without_opening_hardware_gate():
+    defaults = (ROOT / "sdkconfig.defaults.modem_stage").read_text()
+    assert "CONFIG_RAVA_ENABLE_CELLULAR=y" in defaults
+    assert "# CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED is not set" in defaults
+    assert 'CONFIG_RAVA_MODEM_APN=""' in defaults
+    assert "# CONFIG_RAVA_ENABLE_CAMERA is not set" in defaults
+    assert "# CONFIG_RAVA_ENABLE_AUDIO is not set" in defaults
+
+
+def test_modem_stage_workflow_uses_dedicated_safe_profile():
+    workflow = (ROOT.parents[1] / ".github" / "workflows" / "build-ravatronix-firmware.yml").read_text()
+    assert 'SDKCONFIG_DEFAULTS="sdkconfig.defaults.modem_stage"' in workflow
+    assert 'grep "^CONFIG_RAVA_ENABLE_CELLULAR=y$" sdkconfig' in workflow
+    assert 'grep "^# CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED is not set$" sdkconfig' in workflow
