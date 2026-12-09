@@ -81,12 +81,24 @@ esp_err_t telemetry_client_upload(const char *device_uid,
         const int written = esp_http_client_write(client, body, (int)body_len);
         if (written != (int)body_len) err = ESP_FAIL;
     }
+    bool connection_open = false;
     if (err == ESP_OK) {
-        (void)esp_http_client_fetch_headers(client);
-        *http_status = esp_http_client_get_status_code(client);
+        connection_open = true;
+        const int64_t header_result = esp_http_client_fetch_headers(client);
+        if (header_result < 0) {
+            /* Includes ESP_FAIL and ESP_ERR_HTTP_EAGAIN timeout cases. */
+            err = ESP_ERR_HTTP_FETCH_HEADER;
+        } else {
+            *http_status = esp_http_client_get_status_code(client);
+            int discarded_len = 0;
+            err = esp_http_client_flush_response(client, &discarded_len);
+        }
     }
 
-    esp_http_client_close(client);
+    if (connection_open) {
+        const esp_err_t close_err = esp_http_client_close(client);
+        if (err == ESP_OK && close_err != ESP_OK) err = close_err;
+    }
     esp_http_client_cleanup(client);
     free(body);
     return err;
