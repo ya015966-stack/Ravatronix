@@ -1,0 +1,24 @@
+# Ravatronix Engineering Library
+
+This folder contains curated upstream references, engineering reviews, compatibility notes, and adoption decisions. The library records why a source may matter; it does not mean that a dependency has been approved, installed, or tested.
+
+## Research records
+
+| Record | Scope | Current status |
+|---|---|---|
+| [T3 Code](./t3-code.md) | Remote control plane for coding agents; architecture, security, MCP, worktrees, workflows and possible future use | Reviewed; retain as future development-tool candidate; no installation/integration |
+| [Awesome Sysadmin source review](./sysadmin-sources/awesome-sysadmin.md) | Infrastructure, deployment, configuration management, monitoring, CMDB, asset inventory and adjacent tools | Catalogue screened; selected tools conditionally recommended, no runtime dependency added |
+
+## Status vocabulary
+
+- **Unreviewed:** discovered but not assessed.
+- **Reviewed:** source documentation and project fit examined; not necessarily runtime-tested.
+- **Conditional candidate:** may be useful if a specific requirement and environment are confirmed.
+- **Approved:** explicit project decision to adopt within a defined scope.
+- **Imported:** source or dependency added to the project repository.
+- **Tested:** verified in a documented environment with recorded evidence.
+- **Deferred / not applicable:** retained for reference but not part of the current milestone.
+
+## Adoption rule
+
+A library entry is not an implementation instruction. Before adopting any tool, confirm its current upstream state, license, platform compatibility, security model, operational cost, secrets handling, backup/recovery needs, and staging test. Preserve Ravatronix boundaries: firmware/device operations, Android app behavior, backend services, and development-agent tooling must not become implicitly coupled.
