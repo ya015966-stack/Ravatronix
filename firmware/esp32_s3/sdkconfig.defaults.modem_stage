@@ -1,0 +1,13 @@
+# Dedicated A7670E integration-stage profile.
+# The modem code is compiled, but hardware startup remains LOCKED until
+# carrier power and UART logic levels are independently verified.
+# Camera and audio are disabled to isolate modem/network bring-up.
+# Keep APN empty until the SIM operator configuration is confirmed.
+# CONFIG_RAVA_ENABLE_CAMERA is not set
+# CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED is not set
+# CONFIG_RAVA_ENABLE_AUDIO is not set
+# CONFIG_RAVA_AUDIO_WIRING_CONFIRMED is not set
+# CONFIG_RAVA_MIC_FORMAT_CONFIRMED is not set
+CONFIG_RAVA_ENABLE_CELLULAR=y
+# CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED is not set
+CONFIG_RAVA_MODEM_APN=""
