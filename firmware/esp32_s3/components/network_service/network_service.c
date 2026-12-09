@@ -35,6 +35,19 @@ static void on_ip_event(void *arg, esp_event_base_t base, int32_t id, void *data
         if (s_events) xEventGroupClearBits(s_events, PPP_READY_BIT);
     }
 }
+static void rollback_startup_resources(void)
+{
+    /* The event handler is registered before any of these resources exist. */
+    (void)esp_event_handler_unregister(IP_EVENT, ESP_EVENT_ANY_ID, on_ip_event);
+    if (s_events != NULL) {
+        vEventGroupDelete(s_events);
+        s_events = NULL;
+    }
+    if (s_ppp_netif != NULL) {
+        (void)esp_netif_destroy(s_ppp_netif);
+        s_ppp_netif = NULL;
+    }
+}
 #endif
 
 esp_err_t network_service_start(void)
@@ -67,9 +80,15 @@ esp_err_t network_service_start(void)
 
     esp_netif_config_t netif_cfg = ESP_NETIF_DEFAULT_PPP();
     s_ppp_netif = esp_netif_new(&netif_cfg);
-    if (!s_ppp_netif) return ESP_ERR_NO_MEM;
+    if (!s_ppp_netif) {
+        err = ESP_ERR_NO_MEM;
+        goto startup_failed;
+    }
     s_events = xEventGroupCreate();
-    if (!s_events) return ESP_ERR_NO_MEM;
+    if (!s_events) {
+        err = ESP_ERR_NO_MEM;
+        goto startup_failed;
+    }
 
     esp_modem_dte_config_t dte = ESP_MODEM_DTE_DEFAULT_CONFIG();
     dte.uart_config.tx_io_num = RAVA_MODEM_TX;
@@ -85,17 +104,24 @@ esp_err_t network_service_start(void)
      * on the next call and prevents a clean retry.
      */
     esp_modem_dce_t *dce = esp_modem_new(&dte, &dce_cfg, s_ppp_netif);
-    if (!dce) return ESP_FAIL;
+    if (!dce) {
+        err = ESP_FAIL;
+        goto startup_failed;
+    }
 
     err = esp_modem_set_mode(dce, ESP_MODEM_MODE_DATA);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "failed to start PPP data mode: %s", esp_err_to_name(err));
         esp_modem_destroy(dce);
-        return err;
+        goto startup_failed;
     }
     s_dce = dce;
     ESP_LOGI(TAG, "A7670E PPP startup requested; waiting for IP event");
     return ESP_OK;
+
+startup_failed:
+    rollback_startup_resources();
+    return err;
 #endif
 }
 
