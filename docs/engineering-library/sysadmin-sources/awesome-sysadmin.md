@@ -303,3 +303,143 @@ After selecting the backend host, validate OS support, SSH access restrictions, 
 - Rudder: https://github.com/Normation/rudder
 - CINC: https://cinc.sh/
 
+
+
+## Deep review: Configuration Management Database (CMDB)
+
+**Source:** Awesome Sysadmin `Configuration Management Database` category  
+**Review date:** 2026-12-09  
+**Review status:** Upstream README-level review and project-fit assessment; no CMDB installed or populated.
+
+### Candidate assessment
+
+| Candidate | Documented role | Ravatronix fit | Decision |
+|---|---|---|---|
+| NetBox | Network source of truth; models IP addresses, devices, racks, cabling, and network relationships; exposes APIs | Useful if Ravatronix grows into a fleet with multiple servers, gateways, network segments, and managed addresses. A single ESP32, one modem, one app, and a not-yet-final backend do not justify operating a full CMDB | Defer; strongest candidate if infrastructure/fleet complexity grows |
+| i-doit | IT documentation and CMDB | Broad IT asset/documentation model, but larger than the current project needs | Not needed now |
+| iTop | IT service management/ITIL platform with CMDB capabilities | Ticketing/service-management scope is not part of the current release requirements | Not needed now |
+
+### Decision and safeguards
+
+- Keep the current engineering library and repository documentation as the source of project decisions for this stage.
+- Do not treat NetBox as device discovery, remote control, monitoring, or a replacement for the backend database.
+- If the project later manages multiple deployed nodes, record only infrastructure metadata (asset IDs, roles, network allocations, relationships); never store credentials, SIM PINs, camera footage, or private keys in CMDB fields.
+- **Decision:** no CMDB dependency for the current milestone. Reassess NetBox only when there is a real multi-node/network-inventory requirement.
+
+This was a documentation review, not a deployment or security audit. No application, server, firmware, or network configuration was changed.
+
+### Upstream references
+- Catalogue: https://github.com/awesome-foss/awesome-sysadmin
+- NetBox: https://github.com/netbox-community/netbox
+- iTop: https://github.com/Combodo/iTop
+- i-doit: https://www.i-doit.org/
+
+## Deep review: Diagramming
+
+**Source:** Awesome Sysadmin `Diagramming` category  
+**Review date:** 2026-12-09  
+**Review status:** Upstream README-level review; no diagramming software installed or added as a runtime dependency.
+
+### Candidate assessment
+
+| Candidate | Documented role | Ravatronix fit | Decision |
+|---|---|---|---|
+| Mermaid | Text-based diagrams rendered from concise diagram definitions; supports architecture and flow diagrams | Strong fit for version-controlled architecture, network flows, state machines, firmware/app/backend boundaries, and operational runbooks | Use as documentation format where the repository renderer supports it; no application dependency |
+| diagrams.net / draw.io | Visual diagram editor and whiteboard | Useful for detailed wiring, enclosure, board layout, and presentation diagrams; not required for text-first architecture docs | Optional authoring tool; generated diagrams may be committed as source/export |
+| Kroki | API that renders diagrams from text descriptions | Could provide centralized rendering later, but adds a hosted service/API and deployment dependency | Defer; Mermaid source in Git is simpler |
+
+### Decision
+
+- Prefer Mermaid source committed with documentation for architecture and sequence/flow diagrams.
+- Use diagrams.net when visual placement, wiring, or detailed manual layout is materially better.
+- Do not make a diagram renderer a runtime dependency of the Android app, backend, or ESP32 firmware.
+- Review licensing for any third-party icons/stencils separately; do not assume an exported diagram grants rights to redistribute source icon assets.
+
+No diagrams or software were added in this review. This is a tooling recommendation only.
+
+### Upstream references
+- Catalogue: https://github.com/awesome-foss/awesome-sysadmin
+- Mermaid: https://github.com/mermaid-js/mermaid
+- diagrams.net: https://github.com/jgraph/drawio
+- Kroki: https://github.com/yuzutech/kroki
+
+## Deep review: IT Asset Management
+
+**Source:** Awesome Sysadmin `IT Asset Management` category  
+**Review date:** 2026-12-09  
+**Review status:** Catalogue and Snipe-IT upstream README reviewed; no inventory platform deployed.
+
+### Candidate assessment
+
+| Candidate | Documented role | Ravatronix fit | Decision |
+|---|---|---|---|
+| Snipe-IT | Web-based IT asset and license inventory with REST API, role-based permissions, and mobile-friendly interface | Could track a growing collection of lab equipment, boards, modems, cameras, and accessories, but a dedicated asset platform is unnecessary for the current small project inventory | Defer; use a simple repository inventory now |
+| GLPI | IT resource inventory and administration/service desk | Broad IT service desk and asset-management suite; current project has no helpdesk or enterprise fleet need | Not needed now |
+| OCS Inventory NG | Hardware/software inventory and deployment for managed endpoints | Designed for desktop/server IT estates, not ESP32 telemetry or embedded device control | Not suitable for current device inventory |
+| openDCIM / RackTables / Ralph | Data-center, rack, and network asset inventory | No rack/data-center estate to model | Not relevant now |
+| opsi | Managed Windows/Linux client inventory, deployment, and patching | Does not address the embedded firmware lifecycle | Not relevant now |
+
+### Decision
+
+Maintain a lightweight, version-controlled bill of materials and hardware register for Ravatronix. Record component name, model/revision, role, source, status, compatibility evidence, and test status. Keep serial numbers, personal identifiers, credentials, and sensitive account details out of public repository records. Revisit Snipe-IT only if the lab inventory grows enough to require check-in/out, ownership, warranty, or license tracking.
+
+No inventory service was installed and no hardware records were changed.
+
+### Upstream references
+- Catalogue: https://github.com/awesome-foss/awesome-sysadmin
+- Snipe-IT: https://github.com/grokability/snipe-it
+- GLPI: https://github.com/glpi-project/glpi
+- OCS Inventory NG: https://github.com/OCSInventory-NG
+
+## Cross-category screening: remaining catalogue
+
+The following categories were screened against the current Ravatronix scope (one embedded device, Android controller, cellular camera link, and a backend that is still being finalized). This is a relevance screen, not an individual security audit of every listed project.
+
+| Category | Screening result | Ravatronix disposition |
+|---|---|---|
+| Build and software organization tools | HPC compiler/module environment managers (EasyBuild, Environment Modules, Lmod, Spack) | Not needed; retain ESP-IDF and Gradle toolchains |
+| ChatOps | IRC/chat bots and chat-driven operations | Defer; no operational chat channel or approved command model |
+| Cloud Computing | Points to the broad CNCF landscape rather than a specific deployable tool | No platform selected; choose hosting based on actual backend requirements and cost |
+| Code Review | Points to a separate project-management catalogue | Continue GitHub pull-request review and protected changes; no new review server |
+| CI/CD | Many independent CI servers and Kubernetes/GitOps deployment systems | Keep existing GitHub Actions; do not add Jenkins/ArgoCD/etc. without a concrete runner or deployment requirement |
+| Control Panels | General server administration panels; MeshCentral is remote IT management | Do not expose a generic admin panel as the robot control plane; prefer minimal host administration and authenticated app/backend APIs |
+| Databases | Catalogue delegates to a database directory | Keep the already-selected backend data design under review; no new database chosen from this category |
+| Distributed Filesystems | Ceph, HDFS, GlusterFS, JuiceFS, etc. target clustered storage | Not justified; video recording remains phone-local by project decision, and backend storage should remain modest |
+| DNS control panels / DNS servers | Domain automation and authoritative/recursive DNS services | Use the hosting provider's DNS initially; do not operate authoritative DNS infrastructure for this project |
+| Editors | General code editors and IDEs | Developer tooling preference, not a Ravatronix runtime component |
+| Identity management / LDAP / SSO | Enterprise directory and identity platforms | Do not add a separate identity stack now; use a well-maintained application auth provider and least-privilege roles |
+| Mail clients | Desktop email clients and IMAP migration tools | Not part of product runtime; notifications can use a provider integration if later needed |
+| Metrics & Metric Collection | Grafana, Telegraf, VictoriaMetrics, Graphite, Collectd, etc. | Keep telemetry minimal initially; Gatus can cover endpoint availability. Add metrics stack only when real diagnostic questions justify storage and dashboards |
+| Miscellaneous | Windows package managers, disk imaging, newsletter tools | No current project need |
+| PaaS | CapRover, Coolify, Dokku, Kubernetes-oriented or serverless platforms | Potential hosting choices, not add-on dependencies. Compare only after backend runtime, budget, persistent storage, TLS, backups, and region are known |
+| Packaging | Debian/RPM repository and installer builders | Not needed for ESP-IDF firmware or Android APK/AAB distribution at current stage |
+| Project Management | Catalogue delegates to another directory | Continue existing GitHub issues/projects; avoid parallel task systems |
+| Queuing | Message brokers and distributed job queues | Defer. Start with direct authenticated request/response and bounded background jobs; add a broker only for demonstrated asynchronous workload or fan-out |
+| Remote Desktop Clients | Linux desktop remote-access clients | Not a product feature or backend dependency |
+| Router | Router/firewall distributions (OpenWrt, OPNsense, pfSense, etc.) | Not needed; do not modify user's network equipment as part of this release |
+| Service Discovery | Consul, etcd, ZooKeeper | Excessive for a small fixed backend topology; use explicit service URLs/configuration and provider networking |
+| Software Containers | Docker, Compose, Podman, Swarm, Incus, etc. | Docker Compose remains a conditional deployment candidate if the chosen host supports it; no cluster/orchestrator required |
+| Time Servers | Chrony, NTPsec, OpenNTPD, Roughtime, PTP | Device already has an SNTP/NTP synchronization path in its firmware test history; use trusted system time on the backend. Do not run a public time server. Revisit only if time drift or offline precision becomes a measured issue |
+| Troubleshooting | mtr, Wireshark, mitmproxy, Sysdig, grml | Useful as developer diagnostics when investigating a specific network/backend issue; not production dependencies. Capture only authorized traffic and redact tokens/personal data |
+| Version control | Git, Mercurial, Fossil, Subversion, Darcs | Keep GitHub/Git as canonical version control; no migration |
+| Virtualization | KVM, Proxmox, QEMU, VirtualBox, Xen, etc. | Optional local test infrastructure only if a host machine is available; not needed to ship the current release |
+| VPN | Headscale, WireGuard, Nebula, OpenVPN, Firezone, etc. | Private overlay is a later option only if authenticated server-mediated access cannot meet the connectivity need. Never expose the ESP32 directly; validate Android and embedded-client support before choosing |
+| Web servers | Catalogue delegates to a separate web-server directory | Select a maintained reverse proxy/web server only after hosting is chosen; require TLS, secure headers, request limits, authentication upstream, and restricted admin access |
+
+### Cross-cutting findings
+
+1. **Avoid platform sprawl:** the current architecture does not justify Kubernetes, service meshes, distributed storage, multiple identity servers, message brokers, or a separate CI server.
+2. **Preserve boundaries:** GitHub Actions builds; Gradle builds Android; ESP-IDF builds firmware; backend APIs mediate device communication; Gatus observes service health; Ansible may configure a future Linux host.
+3. **Privacy by design:** video stays on the phone; do not replicate camera recordings into server backup or monitoring systems unless the user explicitly changes that requirement.
+4. **No direct public device exposure:** device access remains authenticated and mediated by the backend; network overlay/VPN is optional, not a shortcut around authorization.
+5. **No secret leakage:** never commit credentials, private keys, SIM PINs, bearer tokens, or production endpoints with embedded secrets.
+6. **Adoption gate:** every new service must have an owner, operational purpose, resource/cost estimate, backup/restore or recovery plan, access-control model, and a test in staging before production.
+
+## Catalogue review completion status
+
+- Reviewed previously in depth: initial infrastructure candidates, Gatus, Automation, Deployment Automation, Configuration Management.
+- Reviewed in this continuation: CMDB, Diagramming, IT Asset Management, and a relevance screen of the remaining categories.
+- **Not individually audited:** every project listed in every catalogue category. The screening table is not a claim that every upstream repository was security-reviewed, installed, or runtime-tested.
+- **No new runtime dependencies approved or installed.**
+- **No firmware, Android application, Supabase schema, server, GitHub Actions workflow, modem, or camera configuration changed.**
+- This catalogue is a discovery source, not a mandatory implementation checklist. Only tools tied to a concrete requirement should proceed to deeper review.
