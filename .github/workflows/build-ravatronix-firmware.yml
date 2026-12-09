@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "firmware/esp32_s3/**"
+      - "docs/**"
       - ".github/workflows/build-ravatronix-firmware.yml"
 
 concurrency:
