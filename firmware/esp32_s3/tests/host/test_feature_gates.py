@@ -109,8 +109,9 @@ def test_failed_ppp_mode_transition_destroys_uncommitted_dce_and_allows_retry():
     transition = source.index("esp_modem_set_mode(dce, ESP_MODEM_MODE_DATA)", create)
     destroy = source.index("esp_modem_destroy(dce)", transition)
     publish = source.index("s_dce = dce", transition)
-    failure_return = source.index("return err;", transition)
-    assert transition < destroy < failure_return < publish
+    failure_path = source.index("goto startup_failed;", transition)
+    rollback = source.index("startup_failed:", publish)
+    assert transition < destroy < failure_path < publish < rollback
 
 
 
