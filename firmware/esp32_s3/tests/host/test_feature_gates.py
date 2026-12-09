@@ -111,3 +111,14 @@ def test_failed_ppp_mode_transition_destroys_uncommitted_dce_and_allows_retry():
     publish = source.index("s_dce = dce", transition)
     failure_return = source.index("return err;", transition)
     assert transition < destroy < failure_return < publish
+
+
+
+def test_network_start_rolls_back_every_owned_resource_after_partial_initialization():
+    source = (ROOT / "components/network_service/network_service.c").read_text()
+    assert "static void rollback_startup_resources(void)" in source
+    assert "esp_event_handler_unregister(IP_EVENT, ESP_EVENT_ANY_ID, on_ip_event)" in source
+    assert "esp_netif_destroy(s_ppp_netif)" in source
+    assert "vEventGroupDelete(s_events)" in source
+    assert source.count("goto startup_failed;") >= 3
+    assert "startup_failed:" in source
