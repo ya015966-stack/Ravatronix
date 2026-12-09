@@ -74,3 +74,10 @@ def test_modem_stage_workflow_uses_dedicated_safe_profile():
     assert 'SDKCONFIG_DEFAULTS="sdkconfig.defaults.modem_stage"' in workflow
     assert 'grep "^CONFIG_RAVA_ENABLE_CELLULAR=y$" sdkconfig' in workflow
     assert 'grep "^# CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED is not set$" sdkconfig' in workflow
+
+
+def test_firmware_workflow_has_no_trailing_duplicate_steps():
+    workflow = (ROOT.parents[1] / ".github" / "workflows" / "build-ravatronix-firmware.yml").read_text()
+    assert workflow.rstrip().endswith("exit 1")
+    assert workflow.count("name: Upload test and build reports") == 1
+    assert workflow.count("name: Upload firmware binary") == 1
