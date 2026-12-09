@@ -81,3 +81,13 @@ def test_firmware_workflow_has_no_trailing_duplicate_steps():
     assert workflow.rstrip().endswith("exit 1")
     assert workflow.count("name: Upload test and build reports") == 1
     assert workflow.count("name: Upload firmware binary") == 1
+
+
+def test_modem_transport_compiles_but_runtime_startup_is_electrically_gated():
+    source = (ROOT / "components/network_service/network_service.c").read_text()
+    assert "#if CONFIG_RAVA_ENABLE_CELLULAR" in source
+    assert "esp_modem_new(&dte, &dce_cfg, s_ppp_netif)" in source
+    assert "if (!CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED)" in source
+    gate = source.index("if (!CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED)")
+    modem_create = source.index("esp_modem_new(&dte, &dce_cfg, s_ppp_netif)")
+    assert gate < modem_create
