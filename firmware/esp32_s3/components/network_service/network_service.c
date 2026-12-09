@@ -12,7 +12,7 @@
 
 static const char *TAG = "rava_network";
 
-#if CONFIG_RAVA_ENABLE_CELLULAR && CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED
+#if CONFIG_RAVA_ENABLE_CELLULAR
 static esp_modem_dce_t *s_dce;
 static esp_netif_t *s_ppp_netif;
 static EventGroupHandle_t s_events;
@@ -33,10 +33,19 @@ static void on_ip_event(void *arg, esp_event_base_t base, int32_t id, void *data
 
 esp_err_t network_service_start(void)
 {
-#if !CONFIG_RAVA_ENABLE_CELLULAR || !CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED
-    ESP_LOGW(TAG, "refusing modem startup: cellular feature or electrical gate is disabled");
+#if !CONFIG_RAVA_ENABLE_CELLULAR
+    ESP_LOGW(TAG, "refusing modem startup: cellular feature is disabled");
     return ESP_ERR_INVALID_STATE;
 #else
+    /*
+     * Keep the A7670E/PPP implementation compiled in the modem-stage profile,
+     * but never touch UART or modem power until the board's electrical gate is
+     * explicitly confirmed in the build configuration.
+     */
+    if (!CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED) {
+        ESP_LOGW(TAG, "refusing modem startup: carrier power and UART levels are not confirmed");
+        return ESP_ERR_INVALID_STATE;
+    }
     if (s_dce) return ESP_OK;
     if (CONFIG_RAVA_MODEM_APN[0] == '\0') {
         ESP_LOGE(TAG, "cellular APN is not configured");
@@ -79,7 +88,7 @@ esp_err_t network_service_start(void)
 
 bool network_service_is_ready(void)
 {
-#if CONFIG_RAVA_ENABLE_CELLULAR && CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED
+#if CONFIG_RAVA_ENABLE_CELLULAR
     return s_events &&
            (xEventGroupGetBits(s_events) & PPP_READY_BIT) != 0;
 #else
