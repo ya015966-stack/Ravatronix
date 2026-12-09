@@ -72,7 +72,7 @@ def test_modem_stage_profile_builds_cellular_path_without_opening_hardware_gate(
 
 def test_modem_stage_workflow_uses_dedicated_safe_profile():
     workflow = (ROOT.parents[1] / ".github" / "workflows" / "build-ravatronix-firmware.yml").read_text()
-    assert 'SDKCONFIG_DEFAULTS="sdkconfig.defaults.modem_stage"' in workflow
+    assert 'SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.modem_stage"' in workflow
     assert 'grep "^CONFIG_RAVA_ENABLE_CELLULAR=y$" sdkconfig' in workflow
     assert 'grep "^# CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED is not set$" sdkconfig' in workflow
 
