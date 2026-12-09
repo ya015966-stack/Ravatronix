@@ -1,6 +1,8 @@
 #include "telemetry_client.h"
 
+#include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "esp_crt_bundle.h"
 #include "esp_http_client.h"
@@ -31,7 +33,6 @@ esp_err_t telemetry_client_upload(const char *device_uid,
         return ESP_ERR_INVALID_SIZE;
     }
 
-    /* Restrict UID characters so it can safely be placed in an HTTP header. */
     for (size_t i = 0; i < uid_len; ++i) {
         const char c = device_uid[i];
         if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
@@ -50,10 +51,10 @@ esp_err_t telemetry_client_upload(const char *device_uid,
 
     char *body = malloc(body_len + 1);
     if (!body) return ESP_ERR_NO_MEM;
-    const int prefix = snprintf(body, body_len + 1,
-                                "{\"source\":\"esp32\",\"metrics\":%s}",
-                                metrics_json);
-    if (prefix < 0 || (size_t)prefix != body_len) {
+    const int written_body = snprintf(body, body_len + 1,
+                                      "{\"source\":\"esp32\",\"metrics\":%s}",
+                                      metrics_json);
+    if (written_body < 0 || (size_t)written_body != body_len) {
         free(body);
         return ESP_FAIL;
     }
