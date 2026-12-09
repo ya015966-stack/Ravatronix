@@ -91,3 +91,9 @@ def test_modem_transport_compiles_but_runtime_startup_is_electrically_gated():
     gate = source.index("if (!CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED)")
     modem_create = source.index("esp_modem_new(&dte, &dce_cfg, s_ppp_netif)")
     assert gate < modem_create
+
+
+def test_firmware_builds_are_serialized_per_branch():
+    workflow = (ROOT.parents[1] / ".github" / "workflows" / "build-ravatronix-firmware.yml").read_text()
+    assert "group: ravatronix-firmware-${{ github.ref }}" in workflow
+    assert "cancel-in-progress: true" in workflow
