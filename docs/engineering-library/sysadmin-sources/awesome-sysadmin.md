@@ -234,3 +234,72 @@ Revisit deployment automation only after the backend hosting target and deployme
 - Genesis: https://github.com/genesis-community/genesis
 - munki: https://github.com/munki/munki
 
+## Deep review: Configuration Management category
+
+**Source:** Awesome Sysadmin `Configuration Management` section  
+**Review date:** 2026-12-09  
+**Review status:** Upstream README-level review and Ravatronix fit assessment; no configuration manager installed or run.
+
+### Scope
+
+Configuration management keeps server configuration consistent and repeatable: packages, service definitions, users, permissions, firewall policy, application configuration templates, and routine maintenance. It is distinct from ESP32 firmware configuration and from application release orchestration.
+
+The catalogue lists Ansible, CFEngine, CINC, cloud-init, OpenVox, Rudder, and Salt.
+
+### Candidate assessment
+
+| Candidate | Upstream role | Ravatronix fit | Decision |
+|---|---|---|---|
+| Ansible | Agentless IT automation using existing SSH access; playbooks describe repeatable configuration and deployment tasks | Strong candidate for a small Linux backend host: can document and apply server setup without installing a persistent agent on every managed host | Preferred candidate for a later server stage; not installed yet |
+| cloud-init | Initializes cloud/VM instances at first boot from metadata and user/vendor data; can create users, configure SSH, and perform initial setup | Useful only if the selected hosting provider/image supports it; it is bootstrap, not a continuous configuration manager | Optional companion to Ansible, subject to host support |
+| Salt | Event-driven automation and configuration management with desired-state enforcement and remote execution | Powerful, but adds a larger control-plane/agent architecture than the current single-backend-host need establishes | Defer |
+| CFEngine | Configuration and maintenance platform designed for consistent management across systems | More suitable to larger fleets and continuous policy enforcement than the current project scale | Defer |
+| OpenVox | Community implementation of Puppet-style centralized declarative system administration | Adds a separate agent/server ecosystem and DSL without a current requirement | Defer |
+| Rudder | Infrastructure automation, security posture, patching, compliance, central server and optional relays/agents | Potentially useful for a larger managed fleet; current Ravatronix does not need its operational footprint | Defer; reassess only if fleet/compliance needs emerge |
+| CINC | Chef distribution using Ruby recipes for system configuration | No existing Chef/Ruby configuration estate | Not needed |
+
+### Recommended Ravatronix approach
+
+**Prefer simple, version-controlled configuration before adding a management platform.**
+
+1. Keep non-secret server configuration in a dedicated, reviewed repository directory (for example, `deploy/ansible/`) only after the backend host is selected.
+2. If the host is a supported Linux server with SSH access, prototype a small Ansible playbook for a staging environment.
+3. Keep initial machine bootstrap separate: use provider-supported cloud-init only for first-boot tasks, if available; let Ansible manage repeatable ongoing configuration.
+4. Start with read-only inventory and check/diff review. Require an explicit human approval before applying changes to production.
+5. Limit automation to backend infrastructure: operating-system packages, service users, service units, reverse-proxy configuration, log rotation, and firewall rules needed by the selected architecture.
+6. Keep application secrets in the hosting platform's secret manager or another dedicated secret store. Do not put credentials, private keys, tokens, SIM data, or user data in playbooks, inventory, Git history, or logs.
+7. Use a dedicated deployment identity with least privilege, verified SSH host keys, narrowly scoped privilege escalation, and auditable execution.
+8. Test idempotence: running the same approved playbook twice should not create unintended changes on the second run.
+9. Keep a documented recovery path for configuration changes that break service startup or connectivity.
+10. Do not manage ESP32 firmware, modem AT commands, camera settings, Android signing, phone-local recordings, or robot motion through server configuration management.
+
+### Relationship to the previously reviewed tools
+
+- **GitHub Actions** remains the CI/build orchestrator and can later run reviewed configuration checks or invoke a controlled staging deployment.
+- **Fabric** from the Deployment Automation review remains a possible lightweight SSH task runner, but Ansible is a better fit when configuration should be declared and reviewed as reusable desired state.
+- **Gatus** remains the monitoring candidate; it observes backend health and does not apply configuration.
+- These tools have distinct responsibilities and should not be combined into a large stack without a concrete operational need.
+
+### Decision
+
+**Conditional preference: Ansible for future backend server configuration.** It is the strongest match among the reviewed candidates for a small Linux-hosted Ravatronix backend because it uses SSH and does not require a persistent remote agent. This is not an approval to install or run it: the actual host, operating system, access model, and deployment design must be confirmed first.
+
+**cloud-init is optional for first-boot initialization only.** Salt, CFEngine, OpenVox, Rudder, and CINC are deferred because their additional operational model is not justified by the current project scale.
+
+This review is based on upstream project README/documentation, not a security audit or runtime test. No server, repository workflow, app, or firmware configuration was changed.
+
+### Next gate
+
+After selecting the backend host, validate OS support, SSH access restrictions, secret injection, staging-only execution, idempotence, change review, and rollback. Only then decide whether to add a minimal Ansible configuration directory to Ravatronix.
+
+### Upstream references
+
+- Catalogue: https://github.com/awesome-foss/awesome-sysadmin
+- Ansible: https://github.com/ansible/ansible
+- cloud-init: https://github.com/canonical/cloud-init
+- Salt: https://github.com/saltstack/salt
+- CFEngine: https://github.com/cfengine/core
+- OpenVox: https://github.com/OpenVoxProject/openvox
+- Rudder: https://github.com/Normation/rudder
+- CINC: https://cinc.sh/
+
