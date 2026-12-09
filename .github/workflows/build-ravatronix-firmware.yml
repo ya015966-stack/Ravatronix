@@ -95,37 +95,3 @@ jobs:
         run: |
           echo "Host tests or ESP-IDF firmware build failed. Download Ravatronix-ci-reports."
           exit 1
- sdkconfig
-              ! grep -q "unknown kconfig symbol" build-report.log
-              idf.py build
-              python -m esptool --chip esp32s3 merge_bin -o build/Ravatronix_ESP32S3_N16R8_ModemStage.bin -f raw --flash_mode dio --flash_freq 40m --flash_size 16MB 0x0 build/bootloader/bootloader.bin 0x8000 build/partition_table/partition-table.bin 0x10000 build/ravatronix_firmware.bin
-              test -s build/Ravatronix_ESP32S3_N16R8_ModemStage.bin
-              echo "BUILD_RESULT=SUCCESS"
-              echo "Finished: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            } 2>&1 | tee build-report.log
-
-      - name: Upload test and build reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Ravatronix-ci-reports
-          path: |
-            firmware/esp32_s3/host-test-report.log
-            firmware/esp32_s3/build-report.log
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Upload firmware binary
-        if: steps.host-tests.outcome == 'success' && steps.build.outcome == 'success'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Ravatronix-ESP32S3-N16R8-ModemStage
-          path: firmware/esp32_s3/build/Ravatronix_ESP32S3_N16R8_ModemStage.bin
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Mark workflow failed when tests or build failed
-        if: always() && (steps.host-tests.outcome == 'failure' || steps.build.outcome == 'failure')
-        run: |
-          echo "Host tests or ESP-IDF firmware build failed. Download Ravatronix-ci-reports."
-          exit 1
