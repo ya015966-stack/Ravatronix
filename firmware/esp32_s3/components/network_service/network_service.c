@@ -4,11 +4,17 @@
 #include "esp_modem_api.h"
 #include "driver/uart.h"
 #include "esp_netif.h"
+#include "esp_netif_defaults.h"
 #include "esp_netif_ppp.h"
 #include "esp_event.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
+
+/* Kconfig bool options set to n are omitted from sdkconfig.h. */
+#ifndef CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED
+#define CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED 0
+#endif
 
 static const char *TAG = "rava_network";
 
