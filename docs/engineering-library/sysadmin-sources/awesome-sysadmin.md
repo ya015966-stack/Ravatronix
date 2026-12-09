@@ -131,3 +131,46 @@ No source code has been copied into Ravatronix. At this stage, these projects ar
 - Restic: https://github.com/restic/restic
 - Docker Compose: https://github.com/docker/compose
 - Headscale: https://github.com/juanfont/headscale
+
+
+## Deep review: Automation category
+
+**Source:** Awesome Sysadmin `Automation` section  
+**Review date:** 2026-12-09  
+**Review status:** Category reviewed against Ravatronix needs; no automation tool installed or added.
+
+### Scope clarification
+
+In the catalogue, the `Automation` heading is specifically **build automation**, not a general-purpose home/robot automation platform. The catalogue separately lists configuration management, CI/CD, and deployment automation. Those categories must not be conflated.
+
+### Candidate assessment
+
+| Candidate | Catalogue role | Ravatronix relevance | Decision |
+|---|---|---|---|
+| GNU Make | Build task orchestration | Low incremental value: ESP-IDF already provides its own `idf.py` workflow and generated build system | Do not add as a new dependency |
+| Gradle | Build automation for JVM/Android projects | Relevant to the Android app, but it is already the native Android build system | Keep existing Gradle workflow; no replacement |
+| Apache Maven | Java project build/lifecycle | No current Maven-based component identified | Not needed |
+| Apache Ant | General build automation, often legacy Java projects | No current Ant-based component identified | Not needed |
+| Bazel | Multi-language, scalable build system | Could be considered only if the repository later becomes a large multi-language monorepo with measured build/reproducibility problems | Defer; too much migration/maintenance cost now |
+| OpenBolt | Node provisioning and orchestration | Aimed at managing server nodes, not ESP32 firmware or Android app workflows | Not appropriate for current device workflow |
+| Rake | Ruby-based build task automation | No Ruby build pipeline identified | Not needed |
+| parse-dmarc | DMARC email-report parsing/dashboard | Unrelated to robot firmware, camera, cellular connectivity, or app build | Exclude from Ravatronix scope |
+
+### Existing automation that should remain the default
+
+Ravatronix already has a GitHub Actions firmware build workflow in the Firmware Lab. That is the most direct fit for repeatable firmware builds and downloadable artifacts. Keep build automation close to the repository and avoid introducing a second orchestrator without a concrete requirement.
+
+Recommended automation boundaries:
+
+1. **Firmware:** GitHub Actions runs deterministic ESP-IDF builds, records the ESP-IDF/toolchain version, and publishes versioned artifacts. Hardware flashing and real-device validation remain explicit test stages.
+2. **Android:** retain the project's Gradle wrapper and Android build tasks. Do not migrate to Maven, Ant, Bazel, or Rake without a specific measured need.
+3. **Repository quality:** automate formatting/static checks, configuration validation, and documentation checks as separate CI jobs where practical.
+4. **Release safety:** do not automatically publish firmware as a production release merely because compilation passed. Require artifact checks and a documented hardware smoke-test gate.
+5. **Secrets:** use repository/environment secret storage for signing keys and deployment credentials. Never print secrets in logs or commit them to workflow YAML.
+6. **Device operations:** do not let a generic build runner execute arbitrary remote commands against a live robot. Keep device commands authenticated, narrowly scoped, logged, and separately authorized.
+
+### Decision
+
+**No new build-automation dependency is recommended at this stage.** Continue with GitHub Actions for firmware CI and Gradle for Android builds. Reassess Bazel only if build scale or reproducibility problems justify its complexity. Treat OpenBolt as server-node orchestration rather than a device automation solution.
+
+This is a documentation-level assessment, not a workflow change. No firmware, app build scripts, GitHub Actions workflows, or device behavior were modified.
