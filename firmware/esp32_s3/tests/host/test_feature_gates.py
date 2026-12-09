@@ -62,6 +62,7 @@ def test_managed_dependencies_are_declared_in_their_component_manifests():
 
 def test_modem_stage_profile_builds_cellular_path_without_opening_hardware_gate():
     defaults = (ROOT / "sdkconfig.defaults.modem_stage").read_text()
+    assert "CONFIG_LWIP_PPP_SUPPORT=y" in defaults
     assert "CONFIG_RAVA_ENABLE_CELLULAR=y" in defaults
     assert "# CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED is not set" in defaults
     assert 'CONFIG_RAVA_MODEM_APN=""' in defaults
@@ -87,6 +88,9 @@ def test_modem_transport_compiles_but_runtime_startup_is_electrically_gated():
     source = (ROOT / "components/network_service/network_service.c").read_text()
     assert "#if CONFIG_RAVA_ENABLE_CELLULAR" in source
     assert "esp_modem_new(&dte, &dce_cfg, s_ppp_netif)" in source
+    assert '#include "esp_netif_defaults.h"' in source
+    assert "#ifndef CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED" in source
+    assert "#define CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED 0" in source
     assert "if (!CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED)" in source
     gate = source.index("if (!CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED)")
     modem_create = source.index("esp_modem_new(&dte, &dce_cfg, s_ppp_netif)")
