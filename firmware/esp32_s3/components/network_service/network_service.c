@@ -79,14 +79,21 @@ esp_err_t network_service_start(void)
     dte.uart_config.baud_rate = RAVA_MODEM_BAUD;
     dte.uart_config.flow_control = ESP_MODEM_FLOW_CONTROL_NONE;
     esp_modem_dce_config_t dce_cfg = ESP_MODEM_DCE_DEFAULT_CONFIG(CONFIG_RAVA_MODEM_APN);
-    s_dce = esp_modem_new(&dte, &dce_cfg, s_ppp_netif);
-    if (!s_dce) return ESP_FAIL;
+    /*
+     * Keep the DCE local until the data-mode transition succeeds. Publishing
+     * it early makes a failed transition look like a healthy, idempotent start
+     * on the next call and prevents a clean retry.
+     */
+    esp_modem_dce_t *dce = esp_modem_new(&dte, &dce_cfg, s_ppp_netif);
+    if (!dce) return ESP_FAIL;
 
-    err = esp_modem_set_mode(s_dce, ESP_MODEM_MODE_DATA);
+    err = esp_modem_set_mode(dce, ESP_MODEM_MODE_DATA);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "failed to start PPP data mode: %s", esp_err_to_name(err));
+        esp_modem_destroy(dce);
         return err;
     }
+    s_dce = dce;
     ESP_LOGI(TAG, "A7670E PPP startup requested; waiting for IP event");
     return ESP_OK;
 #endif
