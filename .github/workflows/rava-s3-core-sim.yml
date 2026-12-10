@@ -1,0 +1,83 @@
+name: Rava S3 Core — ESP-IDF 5.3.2 + esp32sim
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "firmware/esp32_s3/rava_s3_core/**"
+      - ".github/workflows/rava-s3-core-sim.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-simulate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install ESP-IDF 5.3.2
+        uses: espressif/install-esp-idf-action@v1
+        with:
+          version: "v5.3.2"
+
+      - name: Build Rava S3 core baseline
+        working-directory: firmware/esp32_s3/rava_s3_core
+        run: |
+          idf.py set-target esp32s3
+          idf.py build
+
+      - name: Install pinned esp32sim 0.4.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 \
+            https://github.com/mikroverk/esp32sim/releases/download/v0.4.0/esp32sim-0.4.0-linux-x86_64.tar.gz \
+            -o /tmp/esp32sim.tar.gz
+          echo "9c8a963cc2945c127e96726104ff48129b2122032ddc532726ffdbd400ad6849  /tmp/esp32sim.tar.gz" | sha256sum -c -
+          mkdir -p /tmp/esp32sim
+          tar -xzf /tmp/esp32sim.tar.gz -C /tmp/esp32sim
+          find /tmp/esp32sim -maxdepth 3 -type f -name esp32sim -print
+          SIM_BIN="$(find /tmp/esp32sim -type f -name esp32sim -perm -u+x | head -n 1)"
+          test -n "$SIM_BIN"
+          echo "ESP32SIM_BIN=$SIM_BIN" >> "$GITHUB_ENV"
+          SIM_DIR="$(dirname "$SIM_BIN")"
+          "$SIM_DIR/tools/fetch-rom-elfs.sh" "$SIM_DIR/roms"
+          echo "ESP32SIM_ROM_DIR=$SIM_DIR/roms" >> "$GITHUB_ENV"
+
+      - name: Boot the unmodified IDF image in esp32sim
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD="firmware/esp32_s3/rava_s3_core/build"
+          "$ESP32SIM_BIN" \
+            --chip s3 \
+            --board none \
+            --boot rom \
+            --console uart0 \
+            --flash-mb 16 \
+            --psram-mb 8 \
+            --bootloader "$BUILD/bootloader/bootloader.bin" \
+            --ptable "$BUILD/partition_table/partition-table.bin" \
+            --app "$BUILD/rava_s3_core.bin" \
+            --elf "$BUILD/rava_s3_core.elf" \
+            --max-seconds 12 \
+            --no-dump 2>&1 | tee rava-s3-core-sim.log
+          grep -q "RAVA_S3_CORE_BOOT_OK" rava-s3-core-sim.log
+          grep -q "RAVA_S3_CORE_PSRAM_TEST=PASS" rava-s3-core-sim.log
+          grep -q "RAVA_S3_CORE_RESULT=PASS" rava-s3-core-sim.log
+
+      - name: Upload build and simulation logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rava-s3-core-idf-5.3.2-esp32sim
+          path: |
+            rava-s3-core-sim.log
+            firmware/esp32_s3/rava_s3_core/build/bootloader/bootloader.bin
+            firmware/esp32_s3/rava_s3_core/build/partition_table/partition-table.bin
+            firmware/esp32_s3/rava_s3_core/build/rava_s3_core.bin
+            firmware/esp32_s3/rava_s3_core/build/rava_s3_core.elf
+          if-no-files-found: warn
+          retention-days: 14
