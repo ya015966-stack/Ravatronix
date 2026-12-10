@@ -15,6 +15,7 @@ This folder contains curated upstream references, engineering reviews, compatibi
 | [Ente](./ente.md) | End-to-end encrypted media/document/authenticator platform, client-side key hierarchy, private sharing, Museum API, self-hosting and AGPL-3.0 considerations | Reviewed; retain as privacy/encrypted-storage architecture reference; adoption deferred; no integration |
 | [nlohmann/json](./nlohmann-json.md) | Header-only C++ JSON parser/serializer, typed conversions, JSON Patch and binary formats; ESP-IDF memory/runtime fit and licensing | Reviewed; conditional C++ utility candidate; prefer ESP-IDF cJSON for current small firmware payloads; not imported or tested |
 | [Jolt Physics](./jolt-physics.md) | Multithreaded C++ rigid-body physics, collision detection, constraints, vehicles, soft bodies, Android and desktop simulation | Reviewed; conditional desktop robot-simulation candidate; not an ESP32 firmware dependency; not imported or tested |
+| [Windmill](./windmill.md) | Self-hosted code-first workflow engine, scripts/flows, PostgreSQL queue, worker groups, AI sessions/MCP, sandboxing and mixed licensing | Reviewed; conditional future server-automation candidate; not adopted, installed or tested |
 
 ## Status vocabulary
 
