@@ -8,6 +8,7 @@ This folder contains curated upstream references, engineering reviews, compatibi
 |---|---|---|
 | [T3 Code](./t3-code.md) | Remote control plane for coding agents; architecture, security, MCP, worktrees, workflows and possible future use | Reviewed; retain as future development-tool candidate; no installation/integration |
 | [Meta Astryx](./astryx.md) | React design system, design tokens, agent-ready CLI, templates, MCP interface and native-platform maturity | Reviewed; retain as design/agent-tooling reference; conditional future web-dashboard candidate; no adoption |
+| [OpenBot — nightly-labs](./openbot-nightly-labs.md) | Local-first multi-agent desktop workspace, mobile remote client, task queues, browser/computer use, skills/MCP, security and licensing | Reviewed; retain as architecture reference only; full-access agent model and noncommercial license block adoption |
 | [Awesome Sysadmin source review](./sysadmin-sources/awesome-sysadmin.md) | Infrastructure, deployment, configuration management, monitoring, CMDB, asset inventory and adjacent tools | Catalogue screened; selected tools conditionally recommended, no runtime dependency added |
 
 ## Status vocabulary
