@@ -206,3 +206,33 @@ A Thai-language Cybertice tutorial surfaced for an ESP32-S3 + A7670E + OV5640 ca
 - ESP-IDF PPPoS example: https://github.com/rashidvali/waveshare-esp32-s3-sim7670g-ppp
 
 **Final batch status:** Reviewed discovery batch 1. Retain the candidates above as references; no dependency is approved or imported into Ravatronix firmware.
+
+
+## I. Supplemental discoveries from the regional and cross-platform pass
+
+These sources were found after the first draft of this batch. They are added here to preserve the discovery trail and prevent overclaiming.
+
+### I1. sajidrahii — ESP32-S3-N16R8-CameraStream
+- Repository: https://github.com/sajidrahii/ESP32-S3-N16R8-CameraStream
+- README explicitly identifies ESP32-S3-N16R8, 16 MB flash, 8 MB PSRAM and an OV3660 camera interface; it provides an Arduino BasicStream example and OPI PSRAM setup.
+- Author self-identifies as a student at the University of Frontier Technology in Bangladesh. This is a verified Bangladesh attribution from the README, not an India/Iran result.
+- Review: **Additional exact-board discovery lead.** It may help compare camera bring-up and OPI settings, but the README is brief and does not provide strong evidence of stable operation, a complete ESP-IDF project or cellular integration.
+- Decision: retain as a low-to-medium confidence exact-board camera reference; no import.
+
+### I2. SensMonitor — smonitor-iot (repository access not confirmed)
+- Search result: https://github.com/sensmonitor/smonitor-iot
+- Search-indexed README describes ESP-IDF/PlatformIO cellular firmware with PPPoS and profiles for SIM7000G, SIM7080, SIM7670G and a generic ESP32-S3 UART modem profile that lists A7670E compatibility.
+- The README distinguishes build-tested profiles from hardware-tested profiles; its first hardware-tested profile is LilyGO T-SIM7000G/SIM7000. The A7670E profile is described as build-tested and using a SIM7670-compatible modem profile rather than a dedicated A7670 driver.
+- The connected GitHub repository API did not return this repository during this pass, so its current visibility, source tree, license file and latest commit could not be independently confirmed.
+- Decision: **unverified lead only**. Do not treat A7670E support as hardware-tested until repository access and source/CI evidence are verified.
+
+### I3. Waveshare — ESP32-S3-A7670E-4G official documentation
+- Documentation: https://docs.waveshare.com/ESP32-S3-A7670E-4G/Arduino
+- The vendor documentation includes ESP32-S3 camera examples and a cellular modem board with A7670E. It documents camera pin maps for board revisions and a camera web-server example.
+- Camera sensor and board configuration differ from Ravatronix: the example is based on the common CameraWebServer flow and uses board-specific camera wiring; it is not evidence of OV3660 compatibility with Ravatronix's FFC.
+- Value: official A7670E board power, modem and camera coexistence reference, plus a warning that V1/V2 camera GPIO maps differ.
+- Decision: retain as a vendor board-family reference only; never copy its pin map to Ravatronix.
+
+### I4. Regional attribution update
+- The additional source above establishes one Bangladesh student project, not an Indian or Iranian project.
+- No exact Indian or Iranian repository was verified in this supplemental pass. This is a search-coverage limitation, not evidence that such projects do not exist. Continue searching public GitHub profiles, Hackster, Instructables, local-language technical blogs, vendor forums, university repositories and publicly indexed videos/posts.
