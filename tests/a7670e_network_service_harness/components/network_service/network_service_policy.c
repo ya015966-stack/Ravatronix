@@ -10,6 +10,16 @@ bool rava_network_policy_registration_is_accepted(int registration_state)
     return registration_state == 1 || registration_state == 5;
 }
 
+bool rava_network_policy_registration_result_is_accepted(bool query_succeeded, int registration_state)
+{
+    return query_succeeded && rava_network_policy_registration_is_accepted(registration_state);
+}
+
+bool rava_network_policy_registration_polling_allowed(int64_t now_us, int64_t deadline_us)
+{
+    return now_us < deadline_us;
+}
+
 bool rava_network_policy_requires_command_recovery(bool ppp_mode_may_be_active)
 {
     return ppp_mode_may_be_active;
