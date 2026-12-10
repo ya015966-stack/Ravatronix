@@ -10,8 +10,8 @@ This folder contains curated upstream references, engineering reviews, compatibi
 | [Meta Astryx](./astryx.md) | React design system, design tokens, agent-ready CLI, templates, MCP interface and native-platform maturity | Reviewed; retain as design/agent-tooling reference; conditional future web-dashboard candidate; no adoption |
 | [OpenBot — nightly-labs](./openbot-nightly-labs.md) | Local-first multi-agent desktop workspace, mobile remote client, task queues, browser/computer use, skills/MCP, security and licensing | Reviewed; retain as architecture reference only; full-access agent model and noncommercial license block adoption |
 | [Awesome Sysadmin source review](./sysadmin-sources/awesome-sysadmin.md) | Infrastructure, deployment, configuration management, monitoring, CMDB, asset inventory and adjacent tools | Catalogue screened; selected tools conditionally recommended, no runtime dependency added |
-
 | [Obsidian Skills](./obsidian-skills.md) | Obsidian/Agent Skills for engineering notes, structured catalogues, architecture canvases, research capture and test logs | Reviewed; conditional candidate for knowledge management; not installed/integrated |
+| [llama.cpp](./llama-cpp.md) | Local quantized LLM/MLLM inference engine, Android/Kotlin binding, Termux, OpenAI-compatible server, hardware backends and security | Reviewed; high-value conditional candidate for future Android/host AI runtime; not suitable for ESP32 inference; not installed or tested |
 
 ## Status vocabulary
 
