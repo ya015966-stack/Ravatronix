@@ -2,6 +2,10 @@
 
 Target reported by the project owner: ESP32-S3-N16R8, with OV3660 camera connected by FFC. Cellular modem A7670E is a separate module.
 
+## Virtual baseline: `rava_s3_core`
+
+A separate ESP-IDF 5.3.2 baseline profile is available in [`rava_s3_core/`](rava_s3_core/). It targets the observed 16MB DIO/40MHz flash and 8MB OPI/40MHz PSRAM configuration, tests a PSRAM allocation/readback, and intentionally excludes camera, modem, Wi-Fi and audio. The [GitHub Actions simulator workflow](../../.github/workflows/rava-s3-core-sim.yml) builds the unmodified ESP-IDF image and boots it in pinned esp32sim 0.4.0. Simulator success is only a virtual baseline; it does not certify the physical board or external peripherals.
+
 ## Phase 1 — safe baseline
 - [ ] Confirm exact board manufacturer/revision and pinout.
 - [ ] Select ESP32-S3 in the build environment; use 16 MB flash only if confirmed by the module/board specification.
