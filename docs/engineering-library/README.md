@@ -12,6 +12,7 @@ This folder contains curated upstream references, engineering reviews, compatibi
 | [Awesome Sysadmin source review](./sysadmin-sources/awesome-sysadmin.md) | Infrastructure, deployment, configuration management, monitoring, CMDB, asset inventory and adjacent tools | Catalogue screened; selected tools conditionally recommended, no runtime dependency added |
 | [Obsidian Skills](./obsidian-skills.md) | Obsidian/Agent Skills for engineering notes, structured catalogues, architecture canvases, research capture and test logs | Reviewed; conditional candidate for knowledge management; not installed/integrated |
 | [llama.cpp](./llama-cpp.md) | Local quantized LLM/MLLM inference engine, Android/Kotlin binding, Termux, OpenAI-compatible server, hardware backends and security | Reviewed; high-value conditional candidate for future Android/host AI runtime; not suitable for ESP32 inference; not installed or tested |
+| [Ente](./ente.md) | End-to-end encrypted media/document/authenticator platform, client-side key hierarchy, private sharing, Museum API, self-hosting and AGPL-3.0 considerations | Reviewed; retain as privacy/encrypted-storage architecture reference; adoption deferred; no integration |
 
 ## Status vocabulary
 
