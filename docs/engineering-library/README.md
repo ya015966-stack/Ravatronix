@@ -17,6 +17,7 @@ This folder contains curated upstream references, engineering reviews, compatibi
 | [Jolt Physics](./jolt-physics.md) | Multithreaded C++ rigid-body physics, collision detection, constraints, vehicles, soft bodies, Android and desktop simulation | Reviewed; conditional desktop robot-simulation candidate; not an ESP32 firmware dependency; not imported or tested |
 | [Windmill](./windmill.md) | Self-hosted code-first workflow engine, scripts/flows, PostgreSQL queue, worker groups, AI sessions/MCP, sandboxing and mixed licensing | Reviewed; conditional future server-automation candidate; not adopted, installed or tested |
 | [Awesome Remote Job](./awesome-remote-job.md) | Curated remote-work knowledge, job-board directory, remote-first company links, distributed-team practices, collaboration tools and CC0 dedication | Reviewed; retain as remote-collaboration and career-literacy reference; not a runtime dependency |
+| [Awesome Python](./awesome-python.md) | Curated Python frameworks, libraries, tools and resources across AI, APIs, testing, DevOps, media, security and host-side tooling | Reviewed; retain as a discovery index; review each package separately; no dependencies added |
 
 ## Status vocabulary
 
