@@ -1,0 +1,4 @@
+# CI compile-only overlay. Never use to flash a device.
+CONFIG_RAVA_ENABLE_CELLULAR=y
+CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y
+CONFIG_RAVA_MODEM_APN="ci.invalid"
