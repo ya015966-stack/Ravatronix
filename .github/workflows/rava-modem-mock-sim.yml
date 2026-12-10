@@ -33,6 +33,9 @@ jobs:
           idf.py set-target esp32s3
           idf.py build
 
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
       - name: Build esp32sim with Socket Board support (pinned source revision)
         shell: bash
         run: |
@@ -41,7 +44,7 @@ jobs:
           git -C /tmp/esp32sim-src checkout dbd421aef19322325c9a2def1774826ffce27e1b
           cd /tmp/esp32sim-src
           cargo build --release -p esp32sim
-          tools/fetch-rom-elfs.sh /tmp/esp32sim-roms
+          sh tools/fetch-rom-elfs.sh /tmp/esp32sim-roms
           echo "ESP32SIM_BIN=/tmp/esp32sim-src/target/release/esp32sim" >> "$GITHUB_ENV"
           echo "ESP32SIM_ROM_DIR=/tmp/esp32sim-roms" >> "$GITHUB_ENV"
       - name: Boot firmware with deterministic A7670E AT peer
