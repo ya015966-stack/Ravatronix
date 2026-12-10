@@ -9,6 +9,7 @@ Build RAVA as a connected robot with an ESP32-S3 controller, an OV3660 camera, a
 - **A7670E (no GPS):** cellular data and, if supported by the exact board/carrier and firmware, voice calling. The modem is separate from the ESP32-S3.
 - **Backend service:** securely brokers requests to an online AI provider and can relay camera snapshots/status. API keys belong on the backend, not in public firmware or the Android app.
 - **Android client:** text/voice interaction and camera/status viewing. Implement after the hardware communication path is verified.
+- **Future educational subsystem:** a distinct software capability for grade-aware, visual, interactive learning and family support. See [Educational mission and learning experience](educational-mission.md). This is a roadmap direction, not an implemented feature.
 
 ## Data flow (target)
 1. ESP32-S3 boots and reports health/status.
@@ -16,6 +17,7 @@ Build RAVA as a connected robot with an ESP32-S3 controller, an OV3660 camera, a
 3. Camera capture is verified locally, then a protected snapshot endpoint is exposed through a backend/tunnel rather than exposing the device directly to the public internet.
 4. The app sends user requests to the backend.
 5. Backend forwards permitted requests to the online AI service and returns responses.
+6. In a later phase, the educational subsystem can use the app/display and supported audio paths to deliver lessons, illustrations, exercises, feedback, and caregiver guidance.
 
 ## Build order
 1. Confirm board revision, flash/PSRAM settings, USB port, and camera pin map.
@@ -26,6 +28,7 @@ Build RAVA as a connected robot with an ESP32-S3 controller, an OV3660 camera, a
 6. Add a small authenticated backend API.
 7. Connect the Android app to the backend.
 8. Add voice features and robot drive control only after safe stop and power behavior are tested.
+9. Plan and implement the educational subsystem after the core connectivity and app foundations are stable.
 
 ## Important constraints
 - Do not guess GPIO assignments from a different ESP32-S3 board. Record the exact board schematic/pinout first.
