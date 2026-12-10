@@ -205,11 +205,10 @@ static void modem_supervisor_task(void *arg)
             esp_timer_get_time() +
             ((int64_t)CONFIG_RAVA_MODEM_REGISTRATION_TIMEOUT_MS * 1000LL);
 
-        while (esp_timer_get_time() < deadline_us) {
+        while (rava_network_policy_registration_polling_allowed(esp_timer_get_time(), deadline_us)) {
             err = esp_modem_get_network_registration_state(s_dce, &registration);
-            if (err == ESP_OK &&
-                rava_network_policy_registration_is_accepted(registration) &&
-                esp_timer_get_time() <= deadline_us) {
+            if (rava_network_policy_registration_result_is_accepted(err == ESP_OK, registration) &&
+                rava_network_policy_registration_polling_allowed(esp_timer_get_time(), deadline_us)) {
                 registered = true;
                 ESP_LOGI(TAG, "Cellular registration confirmed (home/roaming)");
                 break;
