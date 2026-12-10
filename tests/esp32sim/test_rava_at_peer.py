@@ -1,4 +1,5 @@
 import importlib.util
+import sys
 from pathlib import Path
 import unittest
 
@@ -6,6 +7,7 @@ import unittest
 MODULE_PATH = Path(__file__).resolve().parents[2] / "tools" / "esp32sim" / "rava_at_peer.py"
 SPEC = importlib.util.spec_from_file_location("rava_at_peer", MODULE_PATH)
 MODULE = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = MODULE
 SPEC.loader.exec_module(MODULE)
 
 
