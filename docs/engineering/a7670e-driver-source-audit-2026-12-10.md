@@ -89,3 +89,14 @@ Do not merge either legacy feature branch wholesale and do not produce a new fla
 ## Decision
 
 **Status: source reviewed; integration not approved yet.** The production service has a reasonable recovery-oriented structure and is worth retaining, but the branch divergence, provisional UART mapping, APN discrepancy, and absence of behavioral tests against the actual production service must be resolved first.
+
+
+## Hardware clarification recorded after source audit
+
+The user confirmed the current ESP32-S3 UART wiring as:
+
+- ESP32-S3 GPIO48 (TX) -> modem/carrier RX.
+- ESP32-S3 GPIO47 (RX) <- modem/carrier TX.
+- UART speed used by the current diagnostic/mock profile: 115200 baud.
+
+This confirms the user's stated signal mapping and matches the isolated mock profile. It does **not** independently verify carrier-board electrical levels, level shifting, connector pin labels, or the raw module UART voltage. Keep those as separate hardware checks before enabling a flashable PPP profile.
