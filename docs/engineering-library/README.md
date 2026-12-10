@@ -18,6 +18,7 @@ This folder contains curated upstream references, engineering reviews, compatibi
 | [Windmill](./windmill.md) | Self-hosted code-first workflow engine, scripts/flows, PostgreSQL queue, worker groups, AI sessions/MCP, sandboxing and mixed licensing | Reviewed; conditional future server-automation candidate; not adopted, installed or tested |
 | [Awesome Remote Job](./awesome-remote-job.md) | Curated remote-work knowledge, job-board directory, remote-first company links, distributed-team practices, collaboration tools and CC0 dedication | Reviewed; retain as remote-collaboration and career-literacy reference; not a runtime dependency |
 | [Awesome Python](./awesome-python.md) | Curated Python frameworks, libraries, tools and resources across AI, APIs, testing, DevOps, media, security and host-side tooling | Reviewed; retain as a discovery index; review each package separately; no dependencies added |
+| [Hardware-matched firmware research — batch 1](./hardware-matched-firmware-research-01.md) | ESP32-S3-N16R8/OV3660 camera firmware, A7670E/A7670SA modem examples, ESP-IDF PPPoS and compatibility/security triage | Reviewed discovery batch; high-value references retained; no firmware dependency imported or tested on Ravatronix |
 
 ## Status vocabulary
 
