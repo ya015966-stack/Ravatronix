@@ -33,23 +33,17 @@ jobs:
           idf.py set-target esp32s3
           idf.py build
 
-      - name: Install pinned esp32sim 0.4.0
+      - name: Build esp32sim with Socket Board support (pinned source revision)
         shell: bash
         run: |
           set -euo pipefail
-          curl -fL --retry 3 \
-            https://github.com/mikroverk/esp32sim/releases/download/v0.4.0/esp32sim-0.4.0-linux-x86_64.tar.gz \
-            -o /tmp/esp32sim.tar.gz
-          echo "9c8a963cc2945c127e96726104ff48129b2122032ddc532726ffdbd400ad6849  /tmp/esp32sim.tar.gz" | sha256sum -c -
-          mkdir -p /tmp/esp32sim
-          tar -xzf /tmp/esp32sim.tar.gz -C /tmp/esp32sim
-          SIM_BIN="$(find /tmp/esp32sim -type f -name esp32sim -perm -u+x | head -n 1)"
-          test -n "$SIM_BIN"
-          echo "ESP32SIM_BIN=$SIM_BIN" >> "$GITHUB_ENV"
-          SIM_DIR="$(dirname "$SIM_BIN")"
-          "$SIM_DIR/tools/fetch-rom-elfs.sh" "$SIM_DIR/roms"
-          echo "ESP32SIM_ROM_DIR=$SIM_DIR/roms" >> "$GITHUB_ENV"
-
+          git clone https://github.com/mikroverk/esp32sim.git /tmp/esp32sim-src
+          git -C /tmp/esp32sim-src checkout dbd421aef19322325c9a2def1774826ffce27e1b
+          cd /tmp/esp32sim-src
+          cargo build --release -p esp32sim
+          tools/fetch-rom-elfs.sh /tmp/esp32sim-roms
+          echo "ESP32SIM_BIN=/tmp/esp32sim-src/target/release/esp32sim" >> "$GITHUB_ENV"
+          echo "ESP32SIM_ROM_DIR=/tmp/esp32sim-roms" >> "$GITHUB_ENV"
       - name: Boot firmware with deterministic A7670E AT peer
         shell: bash
         run: |
