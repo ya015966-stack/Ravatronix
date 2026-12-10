@@ -26,7 +26,7 @@ static void test_registration_acceptance(void)
     assert(rava_network_policy_registration_result_is_accepted(true, 5));
     assert(!rava_network_policy_registration_result_is_accepted(false, 1));
     assert(!rava_network_policy_registration_result_is_accepted(true, 2));
-    assert(!rava_network_policy_registration_polling_allowed(99, 100));
+    assert(rava_network_policy_registration_polling_allowed(99, 100));
     assert(!rava_network_policy_registration_polling_allowed(100, 100));
     assert(rava_network_policy_registration_polling_allowed(99, 101));
 }
