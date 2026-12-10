@@ -11,6 +11,8 @@ This folder contains curated upstream references, engineering reviews, compatibi
 | [OpenBot — nightly-labs](./openbot-nightly-labs.md) | Local-first multi-agent desktop workspace, mobile remote client, task queues, browser/computer use, skills/MCP, security and licensing | Reviewed; retain as architecture reference only; full-access agent model and noncommercial license block adoption |
 | [Awesome Sysadmin source review](./sysadmin-sources/awesome-sysadmin.md) | Infrastructure, deployment, configuration management, monitoring, CMDB, asset inventory and adjacent tools | Catalogue screened; selected tools conditionally recommended, no runtime dependency added |
 
+| [Obsidian Skills](./obsidian-skills.md) | Obsidian/Agent Skills for engineering notes, structured catalogues, architecture canvases, research capture and test logs | Reviewed; conditional candidate for knowledge management; not installed/integrated |
+
 ## Status vocabulary
 
 - **Unreviewed:** discovered but not assessed.
