@@ -46,7 +46,7 @@ uint32_t rava_network_policy_next_backoff(uint32_t current_ms,
         return 0;
     }
     if (current_ms < minimum_ms) {
-        current_ms = minimum_ms;
+        return minimum_ms;
     }
     if (current_ms >= maximum_ms || current_ms > maximum_ms / 2U) {
         return maximum_ms;
