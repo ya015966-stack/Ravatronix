@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic A7670E AT peer for esp32sim's Unix-socket BoardModel."""
+"""Deterministic read-only A7670E AT peer for esp32sim's Unix-socket BoardModel."""
 
 from __future__ import annotations
 
