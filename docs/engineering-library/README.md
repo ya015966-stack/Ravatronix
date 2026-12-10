@@ -20,6 +20,7 @@ This folder contains curated upstream references, engineering reviews, compatibi
 | [Awesome Python](./awesome-python.md) | Curated Python frameworks, libraries, tools and resources across AI, APIs, testing, DevOps, media, security and host-side tooling | Reviewed; retain as a discovery index; review each package separately; no dependencies added |
 | [Hardware-matched firmware research — batch 1](./hardware-matched-firmware-research-01.md) | ESP32-S3-N16R8/OV3660 camera firmware, A7670E/A7670SA modem examples, ESP-IDF PPPoS and compatibility/security triage | Reviewed discovery batch; high-value references retained; no firmware dependency imported or tested on Ravatronix |
 | [Hardware-matched firmware research — batch 2](./hardware-matched-firmware-research-02.md) | Waveshare integrated ESP32-S3/A7670E/OV3660 platform, additional N16R8 camera projects, and upstream OV3660 driver issue analysis | Reviewed discovery batch; architecture and diagnostic references retained; no firmware changes or device tests |
+| [Hardware-matched firmware research — batch 3](./hardware-matched-firmware-research-03.md) | OV3660 JPEG/PSRAM failure-mode distinctions, Espressif camera-driver issues, esp-video-components, and A7670E USB/serial PPP architecture | Reviewed diagnostic batch; conditional leads only; no firmware changes or device tests |
 
 ## Status vocabulary
 
