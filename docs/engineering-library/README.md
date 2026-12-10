@@ -13,6 +13,7 @@ This folder contains curated upstream references, engineering reviews, compatibi
 | [Obsidian Skills](./obsidian-skills.md) | Obsidian/Agent Skills for engineering notes, structured catalogues, architecture canvases, research capture and test logs | Reviewed; conditional candidate for knowledge management; not installed/integrated |
 | [llama.cpp](./llama-cpp.md) | Local quantized LLM/MLLM inference engine, Android/Kotlin binding, Termux, OpenAI-compatible server, hardware backends and security | Reviewed; high-value conditional candidate for future Android/host AI runtime; not suitable for ESP32 inference; not installed or tested |
 | [Ente](./ente.md) | End-to-end encrypted media/document/authenticator platform, client-side key hierarchy, private sharing, Museum API, self-hosting and AGPL-3.0 considerations | Reviewed; retain as privacy/encrypted-storage architecture reference; adoption deferred; no integration |
+| [nlohmann/json](./nlohmann-json.md) | Header-only C++ JSON parser/serializer, typed conversions, JSON Patch and binary formats; ESP-IDF memory/runtime fit and licensing | Reviewed; conditional C++ utility candidate; prefer ESP-IDF cJSON for current small firmware payloads; not imported or tested |
 
 ## Status vocabulary
 
