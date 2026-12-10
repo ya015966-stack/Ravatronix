@@ -99,7 +99,7 @@ A repository is rated as:
 ### B1. Xinyuan-LilyGO — LilyGo-Modem-Series
 - Repository: https://github.com/Xinyuan-LilyGO/LilyGo-Modem-Series
 - A7670 ESP32 guide: https://github.com/Xinyuan-LilyGO/LilyGo-Modem-Series/blob/main/docs/en/esp32/a7670-esp32/README.MD
-- A7670 ESP32-S3 guide: https://github.com/Xinyuan-LILYGO/LilyGo-Modem-Series/blob/main/docs/en/esp32s3/a7670x-s3-standard/README.MD
+- A7670 ESP32-S3 guide: https://github.com/Xinyuan-LilyGO/LilyGo-Modem-Series/blob/main/docs/en/esp32s3/a7670x-s3-standard/README.MD
 - Review: **High-value vendor modem reference.**
 - Covers A7670E, A7670SA and A7670G variants, hardware SKU differences, RF bands, GNSS/SMS/voice variations, AT debugging, firmware updates, board examples and a TinyGSM fork with A7670-family support.
 - T-A7670X-S3-Standard uses ESP32-S3 and 16 MB flash but documents 2 MB Quad-SPI PSRAM, not Ravatronix's 8 MB Octal PSRAM. It is a modem/AT/power reference, not a matching camera board.
