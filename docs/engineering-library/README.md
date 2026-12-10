@@ -22,6 +22,7 @@ This folder contains curated upstream references, engineering reviews, compatibi
 | [Hardware-matched firmware research — batch 2](./hardware-matched-firmware-research-02.md) | Waveshare integrated ESP32-S3/A7670E/OV3660 platform, additional N16R8 camera projects, and upstream OV3660 driver issue analysis | Reviewed discovery batch; architecture and diagnostic references retained; no firmware changes or device tests |
 | [Hardware-matched firmware research — batch 3](./hardware-matched-firmware-research-03.md) | OV3660 JPEG/PSRAM failure-mode distinctions, Espressif camera-driver issues, esp-video-components, and A7670E USB/serial PPP architecture | Reviewed diagnostic batch; conditional leads only; no firmware changes or device tests |
 | [Global hardware/failure research — batch 4](./global-hardware-failure-research-04.md) | Worldwide OV3660/PSRAM-DMA reproduction leads, NiusCam verified camera policy, Espressif issue #775/#853, and SIMCom A7670 power-integrity specifications | Reviewed high-priority diagnostic references; no firmware or hardware changes |
+| [OV3660 NO-SOI and A7670 power audit](./ov3660-no-soi-audit-2026-12-10.md) | Source-level comparison of Ravatronix camera config, esp32-camera v2.1.9 SOI/EOI paths, issue #775/#853, and A7670 power-bank shutdown possibilities | Reviewed source audit; NO-SOI narrowed to first DMA segment/frame-start path; root cause and carrier input rating still unverified |
 
 ## Status vocabulary
 
