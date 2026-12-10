@@ -1,0 +1,100 @@
+name: Rava A7670E AT mock — ESP-IDF 5.3.2 + esp32sim
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "firmware/esp32_s3/rava_modem_mock/**"
+      - "tools/esp32sim/**"
+      - "tests/esp32sim/**"
+      - ".github/workflows/rava-modem-mock-sim.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  modem-mock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run AT peer behavior tests
+        run: python3 -m unittest discover -s tests/esp32sim -v
+
+      - name: Install ESP-IDF 5.3.2
+        uses: espressif/install-esp-idf-action@v1
+        with:
+          version: "v5.3.2"
+
+      - name: Build isolated modem-mock firmware
+        working-directory: firmware/esp32_s3/rava_modem_mock
+        run: |
+          idf.py set-target esp32s3
+          idf.py build
+
+      - name: Install pinned esp32sim 0.4.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 \
+            https://github.com/mikroverk/esp32sim/releases/download/v0.4.0/esp32sim-0.4.0-linux-x86_64.tar.gz \
+            -o /tmp/esp32sim.tar.gz
+          echo "9c8a963cc2945c127e96726104ff48129b2122032ddc532726ffdbd400ad6849  /tmp/esp32sim.tar.gz" | sha256sum -c -
+          mkdir -p /tmp/esp32sim
+          tar -xzf /tmp/esp32sim.tar.gz -C /tmp/esp32sim
+          SIM_BIN="$(find /tmp/esp32sim -type f -name esp32sim -perm -u+x | head -n 1)"
+          test -n "$SIM_BIN"
+          echo "ESP32SIM_BIN=$SIM_BIN" >> "$GITHUB_ENV"
+          SIM_DIR="$(dirname "$SIM_BIN")"
+          "$SIM_DIR/tools/fetch-rom-elfs.sh" "$SIM_DIR/roms"
+          echo "ESP32SIM_ROM_DIR=$SIM_DIR/roms" >> "$GITHUB_ENV"
+
+      - name: Boot firmware with deterministic A7670E AT peer
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOCKET=/tmp/rava-a7670e.sock
+          python3 tools/esp32sim/rava_at_peer.py --socket "$SOCKET" --rx-pin 47 --baud 115200 > rava-at-peer.log 2>&1 &
+          PEER_PID=$!
+          cleanup() { kill "$PEER_PID" 2>/dev/null || true; wait "$PEER_PID" 2>/dev/null || true; }
+          trap cleanup EXIT
+          for _ in $(seq 1 100); do test -S "$SOCKET" && break; sleep 0.1; done
+          test -S "$SOCKET"
+          BUILD="firmware/esp32_s3/rava_modem_mock/build"
+          "$ESP32SIM_BIN" \
+            --chip s3 \
+            --board "socket:$SOCKET" \
+            --boot rom \
+            --console uart0 \
+            --flash-mb 16 \
+            --psram-mb 8 \
+            --bootloader "$BUILD/bootloader/bootloader.bin" \
+            --ptable "$BUILD/partition_table/partition-table.bin" \
+            --app "$BUILD/rava_modem_mock.bin" \
+            --elf "$BUILD/rava_modem_mock.elf" \
+            --max-seconds 15 \
+            --no-dump 2>&1 | tee rava-modem-mock-sim.log
+          grep -q "RAVA_MODEM_MOCK_AT=PASS" rava-modem-mock-sim.log
+          grep -q "RAVA_MODEM_MOCK_CPIN_RETRY=PASS attempts=3" rava-modem-mock-sim.log
+          grep -q "RAVA_MODEM_MOCK_CEREG_RETRY=PASS attempts=3" rava-modem-mock-sim.log
+          grep -q "RAVA_MODEM_MOCK_CSQ=PASS" rava-modem-mock-sim.log
+          grep -q "RAVA_MODEM_MOCK_RESULT=PASS" rava-modem-mock-sim.log
+          grep -q "command='AT+CPIN?'" rava-at-peer.log
+          grep -q "command='AT+CEREG?'" rava-at-peer.log
+          wait "$PEER_PID"
+
+      - name: Upload firmware and modem mock logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rava-a7670e-at-mock-idf-5.3.2-esp32sim
+          path: |
+            rava-modem-mock-sim.log
+            rava-at-peer.log
+            firmware/esp32_s3/rava_modem_mock/build/bootloader/bootloader.bin
+            firmware/esp32_s3/rava_modem_mock/build/partition_table/partition-table.bin
+            firmware/esp32_s3/rava_modem_mock/build/rava_modem_mock.bin
+            firmware/esp32_s3/rava_modem_mock/build/rava_modem_mock.elf
+          if-no-files-found: warn
+          retention-days: 14
