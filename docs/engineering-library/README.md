@@ -16,6 +16,7 @@ This folder contains curated upstream references, engineering reviews, compatibi
 | [nlohmann/json](./nlohmann-json.md) | Header-only C++ JSON parser/serializer, typed conversions, JSON Patch and binary formats; ESP-IDF memory/runtime fit and licensing | Reviewed; conditional C++ utility candidate; prefer ESP-IDF cJSON for current small firmware payloads; not imported or tested |
 | [Jolt Physics](./jolt-physics.md) | Multithreaded C++ rigid-body physics, collision detection, constraints, vehicles, soft bodies, Android and desktop simulation | Reviewed; conditional desktop robot-simulation candidate; not an ESP32 firmware dependency; not imported or tested |
 | [Windmill](./windmill.md) | Self-hosted code-first workflow engine, scripts/flows, PostgreSQL queue, worker groups, AI sessions/MCP, sandboxing and mixed licensing | Reviewed; conditional future server-automation candidate; not adopted, installed or tested |
+| [Awesome Remote Job](./awesome-remote-job.md) | Curated remote-work knowledge, job-board directory, remote-first company links, distributed-team practices, collaboration tools and CC0 dedication | Reviewed; retain as remote-collaboration and career-literacy reference; not a runtime dependency |
 
 ## Status vocabulary
 
