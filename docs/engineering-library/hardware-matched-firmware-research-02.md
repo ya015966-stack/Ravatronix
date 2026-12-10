@@ -151,3 +151,25 @@ This batch added one small project whose account name appears South Asian, but n
 - Espressif camera issue #220: https://github.com/espressif/esp32-camera/issues/220
 
 **Batch 2 conclusion:** retain Waveshare as an integrated architecture reference and OV3660 upstream issues as diagnostic references. No dependency or workaround is approved for active Ravatronix firmware until its exact driver/Kconfig/camera configuration is compared.
+
+
+## 9. Official Espressif USB-host PPP support explicitly lists A7670E
+
+### Espressif — esp-iot-solution / iot_usbh_modem
+- Source repository: https://github.com/espressif/esp-iot-solution
+- Example: https://github.com/espressif/esp-iot-solution/tree/master/examples/usb/host/usb_cdc_4g_module
+- Example main source: https://github.com/espressif/esp-iot-solution/blob/master/examples/usb/host/usb_cdc_4g_module/main/app_main.c
+- Component README: https://github.com/espressif/esp-iot-solution/blob/master/components/usb/iot_usbh_modem/README.md
+- Official USB PPP documentation: https://docs.espressif.com/projects/esp-iot-solution/en/latest/usb/usb_host/usb_ppp.html
+- Component registry: https://components.espressif.com/components/espressif/iot_usbh_modem
+
+**Assessment: high-confidence official reference for an alternate USB modem transport.**
+
+The official Espressif USB PPP documentation lists A7670E-FASE with firmware revision A7670M7_V1.11.1 as a supported module on ESP32-S3. The example's modem VID/PID table includes SIMCom USB VID 0x1E0E and PID 0x9011 for A7670E. The component metadata targets ESP32-S3 and declares ESP-IDF >=5.1. The example source initializes USB host CDC, installs the modem, waits for PPP IP, then performs network tests. A public issue #534 also records a user report of A7670E USB working with ESP32-S3 and the official example, although that issue concerns an ESP32-P4-specific failure.
+
+**Why it matters:** this is a stronger and more authoritative A7670E/ESP-IDF PPP reference than Arduino-only examples. It demonstrates that A7670E can expose a USB modem interface suitable for USB-host PPP on a supported firmware/hardware configuration.
+
+**Important boundary:** Ravatronix currently uses the modem UART path and has already achieved PPP + HTTPS. USB-host PPP is an alternative architecture, not a reason to replace the working UART implementation. Before even considering it, confirm the exact A7670E suffix, modem firmware revision, USB VID/PID and whether the physical module/carrier exposes the USB D+/D- lines to ESP32-S3 USB host. Do not assume every A7670E board routes USB or has the same USB descriptors. The official support entry is specifically A7670E-FASE / A7670M7_V1.11.1.
+
+**Decision:** retain as a primary official PPP/USB-host reference and a possible future alternative transport. No USB wiring, component dependency or firmware changes made.
+
