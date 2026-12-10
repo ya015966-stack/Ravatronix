@@ -6,6 +6,11 @@ Target reported by the project owner: ESP32-S3-N16R8, with OV3660 camera connect
 
 A separate ESP-IDF 5.3.2 baseline profile is available in [`rava_s3_core/`](rava_s3_core/). It targets the observed 16MB DIO/40MHz flash and 8MB OPI/40MHz PSRAM configuration, tests a PSRAM allocation/readback, and intentionally excludes camera, modem, Wi-Fi and audio. The [GitHub Actions simulator workflow](../../.github/workflows/rava-s3-core-sim.yml) builds the unmodified ESP-IDF image and boots it in pinned esp32sim 0.4.0. Simulator success is only a virtual baseline; it does not certify the physical board or external peripherals.
 
+## Virtual modem test: `rava_modem_mock`
+
+The isolated [`rava_modem_mock/`](rava_modem_mock/) profile uses ESP-IDF 5.3.2 and UART1 on TX GPIO48 / RX GPIO47, matching the current AT-diagnostic firmware mapping documented in the build workflow. It talks to a deterministic esp32sim Socket Board peer at 115200 baud. The peer returns two `+CPIN: NOT READY` responses before `+CPIN: READY`, then two `+CEREG: 0,2` searching responses before `+CEREG: 0,1`, followed by a fixed signal-quality response.
+
+Run the host-side scenario tests with `python3 -m unittest discover -s tests/esp32sim -v`. The [GitHub Actions workflow](../../.github/workflows/rava-modem-mock-sim.yml) builds and boots the isolated image and verifies retry-state markers. This validates UART framing, AT parsing and the test firmware's retry state machine against a mock peer only. It does **not** emulate a physical A7670E, SIM/eSIM, LTE registration, RF conditions, PPP/PPPoS, power behavior or carrier network. No production firmware or hardware configuration is changed by this profile.
 ## Phase 1 — safe baseline
 - [ ] Confirm exact board manufacturer/revision and pinout.
 - [ ] Select ESP32-S3 in the build environment; use 16 MB flash only if confirmed by the module/board specification.
