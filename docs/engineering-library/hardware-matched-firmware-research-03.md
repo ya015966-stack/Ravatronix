@@ -40,7 +40,7 @@ Candidate patch linked from the issue: https://github.com/JohannYellow/esp32-cam
 Source: https://github.com/espressif/esp32-camera/issues/857  
 Reported environment: OV3660 on XIAO ESP32S3 Sense, ESP-IDF 5.5.2, esp32-camera 1.3.1.
 
-The report describes occasional frame buffers containing multiple concatenated JPEG images, followed by `FB-OVF` and unusually long capture calls. It reports that the symptom persisted across multiple tested frame sizes and several camera settings, and that enabling PSRAM DMA caused a different `NO-EOI` failure in that test environment.
+The report describes occasional frame buffers containing multiple concatenated JPEG images, followed by `FB-OVF` and unusually long capture calls. It reports that the symptom persisted across multiple tested frame sizes and several camera settings, and that enabling PSRAM DMA caused a different `NO-EOI` failure in that test environment. In the issue discussion, an Espressif maintainer attributed that particular XIAO board's behavior mainly to overheating and missed VSYNC events; that is a board-specific diagnosis, not a general OV3660 rule.
 
 **Ravatronix relevance:** useful diagnostic precedent because Ravatronix has previously logged `FB-OVF`. It is not proof of the same defect: board, driver version, IDF version, camera setup, and observed sequence differ. Preserve raw JPEG bytes and count SOI/EOI markers in a diagnostic build before attributing the issue to sensor timing, PSRAM, or the driver.
 
@@ -58,9 +58,9 @@ Before changing the driver, record the exact component version/commit, camera co
 
 Source: https://github.com/espressif/esp-video-components/tree/master/esp_cam_sensor
 
-Espressif's newer camera-sensor component documents DVP support on ESP32-S3 and lists OV3660 among supported camera families in the broader sensor ecosystem. The repository recommends using the sensor component within the esp-video framework.
+Espressif's newer camera-sensor component documents LCD_CAM DVP support on ESP32-S3 and explicitly lists OV3660 as a DVP sensor. Its README notes that ESP32-S3 can reach 2 MP only for still images using JPEG output with OV2640/OV3660/OV5640. The repository recommends using the sensor component within the esp-video framework.
 
-**Decision:** monitor as a future camera-stack direction, not a drop-in replacement for the existing `esp32-camera` component. Before considering migration, verify the exact component release's ESP-IDF minimum version, OV3660 DVP driver maturity, JPEG path, board pin compatibility, and memory/DMA requirements. The current Ravatronix baseline is ESP-IDF 5.3.2; no compatibility with that exact baseline is claimed here.
+**Decision:** monitor as a credible future camera-stack direction, not a drop-in replacement for the existing `esp32-camera` component. The README establishes sensor/interface support but does not state the ESP-IDF minimum version in the reviewed section. Before considering migration, verify the exact component release's ESP-IDF compatibility, OV3660 DVP driver maturity, JPEG path, board pin compatibility, and memory/DMA requirements. The current Ravatronix baseline is ESP-IDF 5.3.2; no compatibility with that exact baseline is claimed here.
 
 ## 4. Waveshare ESP32-S3-A7670E-4G — independent transport reference
 
