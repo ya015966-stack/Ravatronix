@@ -25,6 +25,7 @@ jobs:
         run: |
           set -euo pipefail
           gcc -std=c11 -Wall -Wextra -Werror -pedantic \
+            -I tests/a7670e_network_service_harness/components/network_service/include \
             tests/a7670e_network_service_harness/components/network_service/network_service_policy.c \
             tests/a7670e_network_service_harness/host/test_network_service_policy.c \
             -o /tmp/a7670e-network-policy-tests
