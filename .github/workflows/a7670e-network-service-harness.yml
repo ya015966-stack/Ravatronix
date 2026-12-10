@@ -1,0 +1,44 @@
+name: A7670E network service harness
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "tests/a7670e_network_service_harness/**"
+      - ".github/workflows/a7670e-network-service-harness.yml"
+  pull_request:
+    paths:
+      - "tests/a7670e_network_service_harness/**"
+      - ".github/workflows/a7670e-network-service-harness.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  policy-and-idf-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run host behavioral tests against production policy source
+        run: |
+          set -euo pipefail
+          gcc -std=c11 -Wall -Wextra -Werror -pedantic \
+            tests/a7670e_network_service_harness/components/network_service/network_service_policy.c \
+            tests/a7670e_network_service_harness/host/test_network_service_policy.c \
+            -o /tmp/a7670e-network-policy-tests
+          /tmp/a7670e-network-policy-tests
+
+      - name: Compile real ESP-IDF network service (compile only)
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.3.2
+          target: esp32s3
+          path: tests/a7670e_network_service_harness
+          command: |
+            set -euo pipefail
+            idf.py -B build-ci -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.ci-build" -D SDKCONFIG="build-ci/sdkconfig" reconfigure
+            idf.py -B build-ci -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.ci-build" -D SDKCONFIG="build-ci/sdkconfig" build
+            echo "A7670E_NETWORK_SERVICE_IDF_COMPILE=PASS"
+            echo "No firmware artifact is uploaded; no flash command is run."
