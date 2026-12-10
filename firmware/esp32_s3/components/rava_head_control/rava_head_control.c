@@ -1,4 +1,5 @@
 #include <math.h>
+#include <stddef.h>
 
 #include "rava_head_control.h"
 
