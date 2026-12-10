@@ -31,3 +31,13 @@ compatibility.
 The APN discrepancy between `rightel` and
 `RighTel.MNC020.MCC432.GPRS` remains unresolved and is intentionally not
 selected by this harness.
+
+## Field observation: SIM readiness versus supply
+
+The user reports testing a series pair of Li-ion cells (about 8 V total, with a
+stated 3 A instantaneous-current capability and higher short bursts), while
+intermittent `SIM is not ready` remained. This is recorded as an observation,
+not a confirmed electrical measurement at the modem input and not a root-cause
+conclusion. Supply integrity and SIM detection therefore remain separate
+investigation tracks. Battery-pack construction and wiring are outside this
+software harness.
