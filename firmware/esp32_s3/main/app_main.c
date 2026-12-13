@@ -20,6 +20,10 @@
 #include "network_service.h"
 #endif
 
+#if CONFIG_RAVA_ENABLE_NETWORK_PROBE
+#include "network_probe.h"
+#endif
+
 #if CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC && CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED
 #include "modem_at_diagnostic.h"
 #endif
@@ -167,6 +171,14 @@ void app_main(void)
     if (net_err != ESP_OK) {
         ESP_LOGE(TAG, "cellular network startup failed: %s", esp_err_to_name(net_err));
     }
+#if CONFIG_RAVA_ENABLE_NETWORK_PROBE
+    else {
+        esp_err_t probe_err = network_probe_start();
+        if (probe_err != ESP_OK) {
+            ESP_LOGE(TAG, "network probe startup failed: %s", esp_err_to_name(probe_err));
+        }
+    }
+#endif
 #elif CONFIG_RAVA_ENABLE_CELLULAR
     ESP_LOGW(TAG, "cellular requested but carrier power/UART electrical gate is closed");
 #else

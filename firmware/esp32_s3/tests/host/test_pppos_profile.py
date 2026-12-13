@@ -6,6 +6,10 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_pppos_test_profile_owns_uart_exclusively_and_preserves_camera():
     profile = (ROOT / "sdkconfig.pppos-test").read_text()
     assert "CONFIG_RAVA_ENABLE_CELLULAR=y" in profile
+    assert "CONFIG_RAVA_ENABLE_NETWORK_PROBE=y" in profile
+    assert "CONFIG_MBEDTLS_HAVE_TIME=y" in profile
+    assert "CONFIG_MBEDTLS_HAVE_TIME_DATE=y" in profile
+    assert "CONFIG_LWIP_SNTP_MAX_SERVERS=2" in profile
     assert "CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y" in profile
     assert "CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC=n" in profile
     assert 'CONFIG_RAVA_MODEM_APN="RighTel.MNC020.MCC432.GPRS"' in profile
