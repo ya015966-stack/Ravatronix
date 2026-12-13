@@ -163,6 +163,29 @@ static esp_err_t ntp_query_server(const char *hostname, uint32_t *elapsed_ms)
              hostname, address_text, (unsigned)NTP_PORT,
              (unsigned)sizeof(request));
 
+    /*
+     * Record the source address/port lwIP selected after sendto(). This lets
+     * the field log distinguish PPP route selection from a remote UDP/123
+     * response-path timeout without changing the socket's routing behavior.
+     */
+    struct sockaddr_in local_endpoint = {0};
+    socklen_t local_endpoint_length = sizeof(local_endpoint);
+    if (getsockname(socket_fd, (struct sockaddr *)&local_endpoint,
+                    &local_endpoint_length) == 0) {
+        char local_address_text[INET_ADDRSTRLEN] = {0};
+        if (inet_ntop(AF_INET, &local_endpoint.sin_addr, local_address_text,
+                      sizeof(local_address_text)) != NULL) {
+            ESP_LOGI(TAG, "UDP socket local endpoint=%s:%u",
+                     local_address_text, (unsigned)ntohs(local_endpoint.sin_port));
+        } else {
+            ESP_LOGW(TAG, "UDP socket local endpoint address formatting failed");
+        }
+    } else {
+        const int local_errno = errno;
+        ESP_LOGW(TAG, "UDP socket local endpoint unavailable errno=%d (%s)",
+                 local_errno, strerror(local_errno));
+    }
+
     struct sockaddr_in source = {0};
     socklen_t source_length = sizeof(source);
     const ssize_t received = recvfrom(socket_fd, response, sizeof(response), 0,
