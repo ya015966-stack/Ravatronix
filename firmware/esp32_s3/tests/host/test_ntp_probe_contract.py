@@ -14,6 +14,10 @@ def test_udp_ntp_diagnostic_contract_is_present():
     assert "htons(NTP_PORT)" in source
     assert "SO_RCVTIMEO" in source
 
+    # Capture the actual local endpoint selected by lwIP for the PPP route.
+    assert "getsockname(socket_fd" in source
+    assert "UDP socket local endpoint=" in source
+
     # Reject unrelated/invalid datagrams before accepting a clock update.
     assert "memcmp(&packet[24], request_cookie, 8U)" in source
     assert "mode != 4U" in source
