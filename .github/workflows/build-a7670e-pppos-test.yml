@@ -6,6 +6,7 @@ on:
       - feat/a7670e-pppos-test-firmware
       - feat/network-probe-build8
       - feat/ntp-udp-diagnostics-build9
+      - debug/ntp-udp-source-route
   pull_request:
     branches:
       - feat/a7670e-pppos-test-firmware
