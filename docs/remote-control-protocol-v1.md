@@ -49,6 +49,34 @@ If no such credential was provisioned, the safe bootstrap is a short local enrol
 
 The one-time claim credential must be random, single-use, short-lived, stored server-side only as a hash, rate-limited, and excluded from logs. Claim completion binds exactly one device to the authenticated owner. Reclaim/transfer requires a separately authenticated owner-confirmed flow; it must not silently overwrite `owner_id`.
 
+### QR-first enrollment flow (selected direction)
+
+The selected product direction is remote first claim using a device-specific QR label. This is a design decision only; no QR credential has been generated and no enrollment endpoint is deployed.
+
+#### QR payload and trust boundary
+- The QR contains a versioned enrollment payload with a random, high-entropy, one-time claim secret and a non-secret device identifier. It must not contain a Supabase JWT, service-role key, device private key, reusable device API key, Wi-Fi password, or personal owner data.
+- Treat the claim secret as a bearer credential: anyone who can read the QR may attempt the first claim. The app must require an authenticated Rava account, TLS, explicit confirmation, and rate-limited server validation.
+- Store only a cryptographic hash of the claim secret server-side. Never log the QR payload or claim secret. Do not put the raw secret in analytics, crash reports, clipboard history, or app preferences.
+- The backend's enrollment record must bind the token to the intended device identifier and expected lifecycle state. A public eFuse-derived UID is useful for lookup but is not itself proof of device authenticity.
+- The device must prove possession of its own P-256 private key during enrollment. The backend must not accept a public key merely because the caller supplied a matching UID. Before production, the device identity/key-to-hardware binding must be established by a reviewed provisioning or attestation process; otherwise the QR proves possession of the label, not cryptographic authenticity of the board.
+
+#### Enrollment sequence
+1. A trusted provisioning step creates a unique random claim secret for one device and registers its hash, device identifier, expiry, and unused state in the backend. The QR label is generated from that device-specific payload and kept with the physical device.
+2. The Android app scans the QR while the user is signed in. It displays the device identifier in a human-readable confirmation screen and sends the secret to the claim Edge Function over HTTPS. The app does not persist the raw secret after the request completes.
+3. The server validates the user's session, token hash, expiry, unused state, rate limits, and device lifecycle state. It issues a short-lived, single-use server challenge bound to the token record, device identifier, and authenticated user.
+4. The device independently obtains the challenge through its outbound cellular HTTPS channel and returns a signature made by its device private key. The server verifies the signature against the device public key established by the trusted provisioning/attestation process.
+5. The server atomically consumes the claim token and binds the device to the authenticated owner. Concurrent claims must result in exactly one winner. A failed or expired attempt does not silently bind or transfer ownership.
+6. The app receives a claim result and thereafter uses ordinary authenticated owner endpoints. The QR secret is never used for routine polling or command authentication.
+
+#### Lifecycle and recovery
+- Claim secrets are single-use, short-lived, high-entropy, rate-limited, and revocable. The exact expiry and retry limits must be set and tested before implementation.
+- A consumed, expired, revoked, or already-bound token cannot be reused. Reprinting/reissuing a label requires an authenticated provisioning procedure that revokes the previous token.
+- Ownership transfer is a separate workflow requiring confirmation by the current owner or a reviewed physical recovery process. Scanning the original QR must not silently transfer an already-claimed device.
+- If trusted device-key provisioning/attestation is not available for the first board, do not pretend QR alone authenticates the ESP32. Keep production claim disabled and use a controlled development enrollment path until the hardware trust chain is verified.
+
+#### First-board provisioning decision
+The current repository does not yet define a manufacturing/provisioning station or a verified hardware attestation flow. Before implementing the production QR claim endpoint, choose and test how the first board's public key is securely associated with its device identifier. Candidate approaches must be evaluated against the actual ESP32-S3 board, available secure-boot/flash-encryption state, recoverability, and the risk of permanently locking the board. Do not burn eFuses or enable irreversible security settings as part of an unreviewed experiment.
+
 ## 4. Device request authentication
 
 Device endpoints use `verify_jwt=false` only because the ESP32 does not hold a human Supabase JWT. Each such endpoint must independently verify the device signature before reading or mutating device data. User-facing endpoints keep JWT verification enabled and verify ownership from the authenticated user identity.
