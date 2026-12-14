@@ -25,6 +25,8 @@ typedef struct {
     char dns_backup[16];
     bool has_dns_main;
     bool has_dns_backup;
+    int route_priority;
+    bool is_default_route;
 } network_service_link_info_t;
 
 esp_err_t network_service_get_link_info(network_service_link_info_t *info);
