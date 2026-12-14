@@ -97,9 +97,13 @@ static void network_probe_task(void *arg)
 
     network_service_link_info_t link = {0};
     if (network_service_get_link_info(&link) == ESP_OK) {
-        ESP_LOGI(TAG, "PPP link info available; main_dns_configured=%s backup_dns_configured=%s",
-                 link.has_dns_main ? "yes" : "no",
-                 link.has_dns_backup ? "yes" : "no");
+        ESP_LOGI(TAG,
+                 "PPP link ipv4=%s gateway=%s netmask=%s dns_main=%s dns_backup=%s route_prio=%d is_default_route=%s",
+                 link.ipv4, link.gateway, link.netmask,
+                 link.dns_main[0] ? link.dns_main : "unset",
+                 link.dns_backup[0] ? link.dns_backup : "unset",
+                 link.route_priority,
+                 link.is_default_route ? "yes" : "no");
     } else {
         ESP_LOGW(TAG, "PPP link information snapshot unavailable");
     }
