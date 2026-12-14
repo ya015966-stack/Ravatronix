@@ -19,7 +19,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -88,8 +88,78 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Mark workflow failed when build failed
-        if: steps.build.outcome == 'failure'
+      # This second, isolated build uses the existing hardware PPPoS test
+      # profile. It does not alter sdkconfig.defaults or the normal firmware.
+      - name: Build dedicated A7670E PPPoS + NTP diagnostic image
+        id: pppos
+        continue-on-error: true
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.3.2
+          target: esp32s3
+          path: firmware/esp32_s3
+          command: |
+            set -euo pipefail
+            echo "=== Dedicated PPPoS/NTP diagnostic profile ==="
+            echo "ESP-IDF: v5.3.2"
+            echo "Target: ESP32-S3-N16R8"
+            python -m pip install pytest
+            python -m pytest tests/host -q
+            idf.py -B build-pppos-test -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.pppos-test" -D SDKCONFIG="build-pppos-test/sdkconfig" reconfigure
+
+            echo "=== Verify isolated hardware-test configuration ==="
+            grep "^CONFIG_RAVA_ENABLE_CELLULAR=y$" build-pppos-test/sdkconfig
+            grep "^CONFIG_RAVA_ENABLE_NETWORK_PROBE=y$" build-pppos-test/sdkconfig
+            grep "^CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y$" build-pppos-test/sdkconfig
+            grep "^CONFIG_RAVA_ENABLE_CAMERA=y$" build-pppos-test/sdkconfig
+            grep "^# CONFIG_RAVA_ENABLE_AUDIO is not set$" build-pppos-test/sdkconfig
+            grep "^# CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC is not set$" build-pppos-test/sdkconfig
+            ! grep -q "^CONFIG_RAVA_CAMERA_STRESS_TEST=y$" build-pppos-test/sdkconfig
+            ! grep -q "unknown kconfig symbol" build-pppos-test/config/sdkconfig.h
+
+            idf.py -B build-pppos-test -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.pppos-test" -D SDKCONFIG="build-pppos-test/sdkconfig" build
+            python tools/package_flash_parts.py --build-dir build-pppos-test
+            test -s build-pppos-test/flash-parts/bootloader.bin
+            test -s build-pppos-test/flash-parts/partition-table.bin
+            test -s build-pppos-test/flash-parts/ravatronix_firmware.bin
+
+            cat > build-pppos-test/flash-parts/FLASH-INSTRUCTIONS.txt <<'EOF'
+            RAVATRONIX ESP32-S3-N16R8 — A7670E PPPoS + NTP DIAGNOSTIC
+            ESP-IDF: v5.3.2
+            Target: ESP32-S3
+            Flash: 16 MB, DIO, 40 MHz
+
+            Dedicated hardware-test profile: sdkconfig.defaults + sdkconfig.pppos-test.
+            Cellular PPPoS and network probes are enabled. Camera initial capture remains enabled;
+            camera stress loop and audio remain disabled. Modem AT passthrough is disabled because
+            PPPoS owns UART1.
+
+            Confirmed operator-reported carrier-board UART interface: 3.3V TTL.
+            UART mapping: ESP32 TX GPIO48 -> modem RX; ESP32 RX GPIO47 <- modem TX; 115200 baud.
+            APN configured for Rightel: RighTel.MNC020.MCC432.GPRS.
+
+            Write only these files at exactly these offsets:
+            0x0000 bootloader.bin
+            0x8000 partition-table.bin
+            0x10000 ravatronix_firmware.bin
+
+            This three-file package preserves NVS, PHY-init, and storage partitions.
+            Do not use erase_flash or full-chip erase. Confirm the target is ESP32-S3-N16R8.
+            EOF
+            (cd build-pppos-test/flash-parts && sha256sum FLASH-INSTRUCTIONS.txt bootloader.bin partition-table.bin ravatronix_firmware.bin > SHA256SUMS.txt)
+            echo "PPPOS_NTP_DIAGNOSTIC_BUILD_RESULT=SUCCESS"
+
+      - name: Upload dedicated PPPoS NTP diagnostic flash package
+        if: steps.pppos.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ravatronix-ESP32S3-N16R8-A7670E-PPPoS-NTP-Diagnostic-Flash-Parts
+          path: firmware/esp32_s3/build-pppos-test/flash-parts/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Mark workflow failed when either build failed
+        if: steps.build.outcome == 'failure' || steps.pppos.outcome == 'failure'
         run: |
-          echo "Firmware build failed. Download the Ravatronix-build-report artifact."
+          echo "One or more firmware builds failed. Inspect the workflow logs and build report."
           exit 1
