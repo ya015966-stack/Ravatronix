@@ -75,7 +75,7 @@
 ### Task 3: Supabase command queue and authenticated endpoints
 
 **Files:**
-- Create: `supabase/migrations/<generated_timestamp>_device_commands.sql` (proposed; generate with Supabase CLI, do not invent timestamp)
+- Create: the migration file returned by `supabase migration new device_commands` (proposed; use the exact CLI-generated path and timestamp rather than hand-authoring either)
 - Create: `supabase/functions/_shared/device-signature.ts` (proposed)
 - Create: `supabase/functions/enqueue-device-command/index.ts` (proposed)
 - Create: `supabase/functions/device-command-poll/index.ts` (proposed)
