@@ -460,6 +460,9 @@ esp_err_t network_service_get_link_info(network_service_link_info_t *info)
         info->has_dns_backup = dns_info.ip.u_addr.ip4.addr != 0;
     }
 
+    info->route_priority = esp_netif_get_route_prio(s_ppp_netif);
+    info->is_default_route = (esp_netif_get_default_netif() == s_ppp_netif);
+
     return ESP_OK;
 #else
     return ESP_ERR_INVALID_STATE;
