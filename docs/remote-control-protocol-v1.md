@@ -84,7 +84,7 @@ Device endpoints use `verify_jwt=false` only because the ESP32 does not hold a h
 ### Signed request headers
 - `x-device-uid`: registered device identifier.
 - `x-device-timestamp`: Unix time in seconds.
-- `x-device-nonce`: fresh random nonce, hex encoded.
+- `x-device-nonce`: fresh random 16-byte nonce, represented as 32 hexadecimal characters.
 - `x-device-signature`: ECDSA P-256/SHA-256 signature, DER encoded and base64 encoded.
 
 ### Canonical signing input
@@ -92,10 +92,11 @@ The device signs this exact UTF-8 byte sequence, with LF separators and no trail
 
 ```text
 RAVA-DEVICE-REQUEST-V1
+{DEVICE_UID}
 {UPPERCASE_HTTP_METHOD}
 {PATH_AND_QUERY}
 {UNIX_TIMESTAMP_SECONDS}
-{NONCE_HEX}
+{NONCE_HEX_LOWERCASE_32_HEX_CHARS}
 {LOWERCASE_SHA256_HEX_OF_EXACT_BODY_BYTES}
 ```
 
