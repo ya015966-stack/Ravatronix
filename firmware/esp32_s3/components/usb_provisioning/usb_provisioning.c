@@ -39,10 +39,12 @@ static void handle_hello(void)
 
 static void handle_line(char *line)
 {
-    const size_t length = strlen(line);
-    while (length > 0 && (line[strlen(line) - 1] == '\r' ||
-                          line[strlen(line) - 1] == '\n')) {
-        line[strlen(line) - 1] = '\0';
+    size_t current_length = strlen(line);
+    while (current_length > 0 &&
+           (line[current_length - 1] == '\r' ||
+            line[current_length - 1] == '\n')) {
+        line[current_length - 1] = '\0';
+        --current_length;
     }
 
     if (strcmp(line, "RAVA_USB:HELLO?") == 0 ||
