@@ -1,0 +1,5 @@
+# CI-only profile: compile the active WSS publisher without connecting to a gateway.
+# Inherits confirmed camera and isolated cellular settings; does not alter device defaults.
+CONFIG_RAVA_ENABLE_CAMERA_STREAM=y
+CONFIG_RAVA_CAMERA_STREAM_URL="wss://ci.invalid/v1/device/ingest"
+CONFIG_RAVA_CAMERA_STREAM_FPS=2
