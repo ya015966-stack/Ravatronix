@@ -5,7 +5,7 @@
 #include <string.h>
 
 #include "esp_log.h"
-#include "esp_mac.h"
+#include "esp_random.h"
 #include "nvs.h"
 
 static const char *TAG = "rava_identity";
@@ -14,20 +14,47 @@ static char s_device_uid[DEVICE_IDENTITY_UID_MAX];
 
 esp_err_t device_identity_init(void)
 {
-    uint8_t mac[6] = {0};
-    esp_err_t err = esp_read_mac(mac, ESP_MAC_WIFI_STA);
+    nvs_handle_t handle;
+    esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READWRITE, &handle);
     if (err != ESP_OK) return err;
 
-    const int written = snprintf(
-        s_device_uid, sizeof(s_device_uid),
-        "RAVA-%02X%02X%02X%02X%02X%02X",
-        mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
-    if (written < 0 || (size_t)written >= sizeof(s_device_uid)) {
-        s_device_uid[0] = '\0';
-        return ESP_ERR_INVALID_SIZE;
+    size_t required = sizeof(s_device_uid);
+    err = nvs_get_str(handle, "device_uid", s_device_uid, &required);
+    if (err == ESP_ERR_NVS_NOT_FOUND) {
+        uint8_t random_id[16] = {0};
+        esp_fill_random(random_id, sizeof(random_id));
+
+        const int written = snprintf(
+            s_device_uid, sizeof(s_device_uid),
+            "RAVA-%02X%02X%02X%02X%02X%02X%02X%02X"
+            "%02X%02X%02X%02X%02X%02X%02X%02X",
+            random_id[0], random_id[1], random_id[2], random_id[3],
+            random_id[4], random_id[5], random_id[6], random_id[7],
+            random_id[8], random_id[9], random_id[10], random_id[11],
+            random_id[12], random_id[13], random_id[14], random_id[15]);
+        memset(random_id, 0, sizeof(random_id));
+
+        if (written < 0 || (size_t)written >= sizeof(s_device_uid)) {
+            s_device_uid[0] = '\\0';
+            nvs_close(handle);
+            return ESP_ERR_INVALID_SIZE;
+        }
+        err = nvs_set_str(handle, "device_uid", s_device_uid);
+        if (err == ESP_OK) err = nvs_commit(handle);
+    } else if (err == ESP_OK) {
+        const size_t uid_len = strlen(s_device_uid);
+        if (uid_len != 37 || strncmp(s_device_uid, "RAVA-", 5) != 0) {
+            err = ESP_ERR_INVALID_STATE;
+        }
     }
 
-    ESP_LOGI(TAG, "Device identity ready: %s", s_device_uid);
+    nvs_close(handle);
+    if (err != ESP_OK) {
+        s_device_uid[0] = '\\0';
+        return err;
+    }
+
+    ESP_LOGI(TAG, "Persistent device identity ready: %s", s_device_uid);
     return ESP_OK;
 }
 
