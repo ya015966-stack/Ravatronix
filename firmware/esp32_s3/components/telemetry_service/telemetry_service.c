@@ -25,6 +25,10 @@ static void telemetry_task(void *arg)
     char key[DEVICE_IDENTITY_KEY_HEX_LENGTH + 1] = {0};
     char metrics[512];
 
+    // Let the existing one-shot DNS/SNTP/HTTPS diagnostics finish before
+    // the first telemetry request shares the PPP link.
+    vTaskDelay(pdMS_TO_TICKS(30000));
+
     while (true) {
         bool active = false;
         esp_err_t identity_err = device_identity_get(
