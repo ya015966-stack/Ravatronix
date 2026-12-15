@@ -35,7 +35,7 @@ esp_err_t device_identity_init(void)
         memset(random_id, 0, sizeof(random_id));
 
         if (written < 0 || (size_t)written >= sizeof(s_device_uid)) {
-            s_device_uid[0] = '\\0';
+            s_device_uid[0] = '\0';
             nvs_close(handle);
             return ESP_ERR_INVALID_SIZE;
         }
@@ -50,7 +50,7 @@ esp_err_t device_identity_init(void)
 
     nvs_close(handle);
     if (err != ESP_OK) {
-        s_device_uid[0] = '\\0';
+        s_device_uid[0] = '\0';
         return err;
     }
 
