@@ -14,6 +14,9 @@
 #if CONFIG_RAVA_ENABLE_CAMERA && CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED
 #include "camera_service.h"
 #endif
+#if CONFIG_RAVA_ENABLE_CAMERA_STREAM
+#include "camera_stream_service.h"
+#endif
 
 #if CONFIG_RAVA_ENABLE_AUDIO && CONFIG_RAVA_AUDIO_WIRING_CONFIRMED && CONFIG_RAVA_MIC_FORMAT_CONFIRMED
 #include "audio_service.h"
@@ -38,6 +41,8 @@
 static const char *TAG = "ravatronix";
 
 #if CONFIG_RAVA_ENABLE_CAMERA && CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED
+static bool s_camera_ready;
+
 static void camera_monitor_task(void *arg)
 {
     (void)arg;
@@ -155,6 +160,7 @@ void app_main(void)
 #if CONFIG_RAVA_ENABLE_CAMERA && CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED
     esp_err_t cam_err = camera_service_init();
     if (cam_err == ESP_OK) {
+        s_camera_ready = true;
         if (xTaskCreate(camera_monitor_task, "camera_monitor", 4096, NULL, 4, NULL) != pdPASS) {
             ESP_LOGE(TAG, "camera monitor task creation failed");
         }
@@ -198,6 +204,15 @@ void app_main(void)
     if (net_err != ESP_OK) {
         ESP_LOGE(TAG, "cellular network startup failed: %s", esp_err_to_name(net_err));
     }
+#if CONFIG_RAVA_ENABLE_CAMERA_STREAM
+    else if (identity_ready && s_camera_ready) {
+        esp_err_t stream_err = camera_stream_service_start();
+        if (stream_err != ESP_OK) {
+            ESP_LOGE(TAG, "camera stream service startup failed: %s",
+                     esp_err_to_name(stream_err));
+        }
+    }
+#endif
 #if CONFIG_RAVA_ENABLE_NETWORK_PROBE
     else {
         esp_err_t probe_err = network_probe_start();
