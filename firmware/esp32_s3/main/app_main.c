@@ -6,6 +6,9 @@
 #include "esp_system.h"
 #include "esp_psram.h"
 #include "esp_heap_caps.h"
+#include "nvs_flash.h"
+#include "device_identity.h"
+#include "usb_provisioning.h"
 #include <math.h>
 
 #if CONFIG_RAVA_ENABLE_CAMERA && CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED
@@ -22,6 +25,10 @@
 
 #if CONFIG_RAVA_ENABLE_NETWORK_PROBE
 #include "network_probe.h"
+#endif
+
+#if CONFIG_RAVA_ENABLE_SUPABASE_TELEMETRY
+#include "telemetry_service.h"
 #endif
 
 #if CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC && CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED
@@ -125,6 +132,26 @@ void app_main(void)
     ESP_LOGI(TAG, "Free heap: %u bytes", (unsigned)esp_get_free_heap_size());
     ESP_LOGI(TAG, "PSRAM detected: %u bytes", (unsigned)esp_psram_get_size());
 
+    bool identity_ready = false;
+    esp_err_t nvs_err = nvs_flash_init();
+    if (nvs_err == ESP_OK) {
+        esp_err_t identity_err = device_identity_init();
+        if (identity_err == ESP_OK) {
+            identity_ready = true;
+            esp_err_t usb_err = usb_provisioning_start();
+            if (usb_err != ESP_OK) {
+                ESP_LOGE(TAG, "USB provisioning startup failed: %s",
+                         esp_err_to_name(usb_err));
+            }
+        } else {
+            ESP_LOGE(TAG, "Device identity unavailable: %s",
+                     esp_err_to_name(identity_err));
+        }
+    } else {
+        ESP_LOGE(TAG, "NVS unavailable; USB provisioning is disabled: %s",
+                 esp_err_to_name(nvs_err));
+    }
+
 #if CONFIG_RAVA_ENABLE_CAMERA && CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED
     esp_err_t cam_err = camera_service_init();
     if (cam_err == ESP_OK) {
@@ -176,6 +203,15 @@ void app_main(void)
         esp_err_t probe_err = network_probe_start();
         if (probe_err != ESP_OK) {
             ESP_LOGE(TAG, "network probe startup failed: %s", esp_err_to_name(probe_err));
+        }
+    }
+#endif
+#if CONFIG_RAVA_ENABLE_SUPABASE_TELEMETRY
+    if (net_err == ESP_OK && identity_ready) {
+        esp_err_t telemetry_err = telemetry_service_start();
+        if (telemetry_err != ESP_OK) {
+            ESP_LOGE(TAG, "Supabase telemetry startup failed: %s",
+                     esp_err_to_name(telemetry_err));
         }
     }
 #endif
