@@ -16,6 +16,8 @@
 
 static const char *TAG = "rava_camera_stream";
 
+#if CONFIG_RAVA_ENABLE_CAMERA_STREAM
+
 #define STREAM_CONNECTED_BIT BIT0
 #define STREAM_AUTH_SENT_BIT BIT1
 #define STREAM_READY_BIT BIT2
@@ -235,3 +237,13 @@ esp_err_t camera_stream_service_start(void)
     return ESP_OK;
 #endif
 }
+
+#else
+
+esp_err_t camera_stream_service_start(void)
+{
+    ESP_LOGI(TAG, "camera streaming is disabled by default");
+    return ESP_ERR_INVALID_STATE;
+}
+
+#endif
