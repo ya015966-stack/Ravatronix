@@ -71,6 +71,14 @@ menu "Ravatronix firmware"
             small HTTPS GET using the ESP certificate bundle. The response body
             is not downloaded. This is a diagnostic only, not a camera upload.
 
+    config RAVA_ENABLE_SUPABASE_TELEMETRY
+        bool "Enable authenticated Supabase device heartbeat"
+        depends on RAVA_ENABLE_CELLULAR && RAVA_MODEM_ELECTRICAL_CONFIRMED
+        default n
+        help
+            Sends bounded system and PPP status telemetry after a device key has
+            been provisioned through the USB serial console and activated by the app.
+
     config RAVA_MODEM_APN
         string "Cellular APN"
         default ""
