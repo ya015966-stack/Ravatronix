@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include "esp_err.h"
 
-#define DEVICE_IDENTITY_UID_MAX 24
+#define DEVICE_IDENTITY_UID_MAX 48
 #define DEVICE_IDENTITY_KEY_HEX_LENGTH 64
 
 esp_err_t device_identity_init(void);
