@@ -158,8 +158,40 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Mark workflow failed when either build failed
-        if: steps.build.outcome == 'failure' || steps.pppos.outcome == 'failure'
+      # Isolated compile-only profile: compiles the active WSS publisher but never connects.
+      # Uses a reserved invalid hostname and does not change the normal device sdkconfig.
+      - name: Build camera-stream-enabled CI profile
+        id: camera_stream
+        continue-on-error: true
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.3.2
+          target: esp32s3
+          path: firmware/esp32_s3
+          command: |
+            set -euo pipefail
+            echo "=== Camera stream enabled compile-only profile ==="
+            python -m pip install pytest
+            python -m pytest tests/host -q
+            idf.py -B build-camera-stream -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.pppos-test;sdkconfig.camera-stream-ci" -D SDKCONFIG="build-camera-stream/sdkconfig" reconfigure
+
+            echo "=== Verify camera-stream CI configuration ==="
+            grep "^CONFIG_RAVA_ENABLE_CAMERA=y$" build-camera-stream/sdkconfig
+            grep "^CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED=y$" build-camera-stream/sdkconfig
+            grep "^CONFIG_RAVA_ENABLE_CELLULAR=y$" build-camera-stream/sdkconfig
+            grep "^CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y$" build-camera-stream/sdkconfig
+            grep "^CONFIG_RAVA_ENABLE_CAMERA_STREAM=y$" build-camera-stream/sdkconfig
+            grep '^CONFIG_RAVA_CAMERA_STREAM_URL="wss://ci.invalid/v1/device/ingest" build-camera-stream/sdkconfig
+            grep "^# CONFIG_RAVA_ENABLE_AUDIO is not set$" build-camera-stream/sdkconfig
+            grep "^# CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC is not set$" build-camera-stream/sdkconfig
+            ! grep -q "^CONFIG_RAVA_CAMERA_STRESS_TEST=y$" build-camera-stream/sdkconfig
+            ! grep -q "unknown kconfig symbol" build-camera-stream/config/sdkconfig.h
+
+            idf.py -B build-camera-stream -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.pppos-test;sdkconfig.camera-stream-ci" -D SDKCONFIG="build-camera-stream/sdkconfig" build
+            echo "CAMERA_STREAM_CI_BUILD_RESULT=SUCCESS"
+
+      - name: Mark workflow failed when any build failed
+        if: steps.build.outcome == 'failure' || steps.pppos.outcome == 'failure' || steps.camera_stream.outcome == 'failure'
         run: |
           echo "One or more firmware builds failed. Inspect the workflow logs and build report."
           exit 1
