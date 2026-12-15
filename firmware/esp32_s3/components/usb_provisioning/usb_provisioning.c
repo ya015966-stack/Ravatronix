@@ -4,7 +4,7 @@
 #include <string.h>
 
 #include "device_identity.h"
-#include "esp_app_desc.h"
+#include "sdkconfig.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -31,8 +31,11 @@ static void handle_hello(void)
         (void)device_identity_get_uid(uid, sizeof(uid));
     }
 
-    const esp_app_desc_t *app = esp_app_get_description();
-    const char *version = app ? app->version : "unknown";
+#ifdef CONFIG_APP_PROJECT_VER
+    const char *version = CONFIG_APP_PROJECT_VER;
+#else
+    const char *version = "unknown";
+#endif
     printf("RAVA_USB:HELLO|%s|%s|%u\n", uid, version, active ? 1U : 0U);
     fflush(stdout);
 }
