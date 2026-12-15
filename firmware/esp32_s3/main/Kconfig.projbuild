@@ -79,6 +79,28 @@ menu "Ravatronix firmware"
             Sends bounded system and PPP status telemetry after a device key has
             been provisioned through the USB serial console and activated by the app.
 
+    config RAVA_ENABLE_CAMERA_STREAM
+        bool "Enable on-demand phone-only camera streaming"
+        depends on RAVA_ENABLE_CAMERA && RAVA_CAMERA_PINMAP_CONFIRMED && RAVA_ENABLE_CELLULAR && RAVA_MODEM_ELECTRICAL_CONFIRMED
+        default n
+        help
+            Publishes JPEG frames over authenticated WSS only while an authorized
+            phone viewer is active. Media is relayed in memory and is not archived.
+
+    config RAVA_CAMERA_STREAM_URL
+        string "Secure camera relay WebSocket URL"
+        depends on RAVA_ENABLE_CAMERA_STREAM
+        default ""
+        help
+            Must be a wss:// URL ending in /v1/device/ingest. Leave empty until
+            the separately hosted live gateway has TLS and device authentication configured.
+
+    config RAVA_CAMERA_STREAM_FPS
+        int "Maximum camera stream frame rate"
+        depends on RAVA_ENABLE_CAMERA_STREAM
+        range 1 5
+        default 2
+
     config RAVA_MODEM_APN
         string "Cellular APN"
         default ""
