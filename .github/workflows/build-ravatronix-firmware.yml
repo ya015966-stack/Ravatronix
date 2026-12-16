@@ -182,6 +182,8 @@ jobs:
             grep -n "RAVA_CAMERA_STREAM" sdkconfig.camera-stream-ci || true
             grep -n "RAVA_CAMERA_STREAM" build-camera-stream/sdkconfig || true
             grep -n "RAVA_CAMERA_STREAM" build-camera-stream/config/sdkconfig.h || true
+            grep -nE "RAVA_ENABLE_AUDIO|RAVA_ENABLE_MODEM_AT_DIAGNOSTIC" build-camera-stream/sdkconfig || true
+            grep -nE "CONFIG_RAVA_ENABLE_AUDIO|CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC" build-camera-stream/config/sdkconfig.h || true
             echo "=== End camera-stream config diagnostics ==="
             grep "^CONFIG_RAVA_ENABLE_CAMERA=y$" build-camera-stream/sdkconfig
             grep "^CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED=y$" build-camera-stream/sdkconfig
@@ -189,8 +191,10 @@ jobs:
             grep "^CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y$" build-camera-stream/sdkconfig
             grep "^CONFIG_RAVA_ENABLE_CAMERA_STREAM=y$" build-camera-stream/sdkconfig
             grep '^CONFIG_RAVA_CAMERA_STREAM_URL="wss://ci.invalid/v1/device/ingest"$' build-camera-stream/sdkconfig
-            grep "^# CONFIG_RAVA_ENABLE_AUDIO is not set$" build-camera-stream/sdkconfig
-            grep "^# CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC is not set$" build-camera-stream/sdkconfig
+            ! grep -q "^CONFIG_RAVA_ENABLE_AUDIO=y$" build-camera-stream/sdkconfig
+            ! grep -q "^#define CONFIG_RAVA_ENABLE_AUDIO 1$" build-camera-stream/config/sdkconfig.h
+            ! grep -q "^CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC=y$" build-camera-stream/sdkconfig
+            ! grep -q "^#define CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC 1$" build-camera-stream/config/sdkconfig.h
             ! grep -q "^CONFIG_RAVA_CAMERA_STRESS_TEST=y$" build-camera-stream/sdkconfig
             ! grep -q "unknown kconfig symbol" build-camera-stream/config/sdkconfig.h
 
