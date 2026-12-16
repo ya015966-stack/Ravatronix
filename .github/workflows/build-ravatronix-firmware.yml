@@ -207,21 +207,3 @@ jobs:
         run: |
           echo "One or more firmware builds failed. Inspect the workflow logs and build report."
           exit 1
- build-camera-stream/sdkconfig
-            echo "Camera-stream URL validation passed."
-            ! grep -q "^CONFIG_RAVA_ENABLE_AUDIO=y$" build-camera-stream/sdkconfig
-            ! grep -q "^#define CONFIG_RAVA_ENABLE_AUDIO 1$" build-camera-stream/config/sdkconfig.h
-            ! grep -q "^CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC=y$" build-camera-stream/sdkconfig
-            ! grep -q "^#define CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC 1$" build-camera-stream/config/sdkconfig.h
-            ! grep -q "^CONFIG_RAVA_CAMERA_STRESS_TEST=y$" build-camera-stream/sdkconfig
-            ! grep -q "unknown kconfig symbol" build-camera-stream/config/sdkconfig.h
-
-            echo "=== Starting ESP-IDF camera-stream compile ==="
-            idf.py -B build-camera-stream -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.pppos-test;sdkconfig.camera-stream-ci" -D SDKCONFIG="build-camera-stream/sdkconfig" build
-            echo "CAMERA_STREAM_CI_BUILD_RESULT=SUCCESS"
-
-      - name: Mark workflow failed when any build failed
-        if: steps.build.outcome == 'failure' || steps.pppos.outcome == 'failure' || steps.camera_stream.outcome == 'failure'
-        run: |
-          echo "One or more firmware builds failed. Inspect the workflow logs and build report."
-          exit 1
