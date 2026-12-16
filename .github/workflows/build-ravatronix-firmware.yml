@@ -203,6 +203,64 @@ jobs:
             idf.py -B build-camera-stream -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.pppos-test;sdkconfig.camera-stream-ci" -D SDKCONFIG="build-camera-stream/sdkconfig" build
             echo "CAMERA_STREAM_CI_BUILD_RESULT=SUCCESS"
 
+            echo "=== Create NVS-preserving camera-stream flash package ==="
+            python tools/package_flash_parts.py --build-dir build-camera-stream
+            test -s build-camera-stream/flash-parts/bootloader.bin
+            test -s build-camera-stream/flash-parts/partition-table.bin
+            test -s build-camera-stream/flash-parts/ravatronix_firmware.bin
+
+            cat > build-camera-stream/flash-parts/FLASH-INSTRUCTIONS.txt <<'EOF'
+            RAVATRONIX ESP32-S3-N16R8 — CAMERA STREAM FLASH PARTS
+            ESP-IDF: v5.3.2
+            Target: ESP32-S3
+            Flash: 16 MB, DIO, 40 MHz
+
+            Dedicated camera-stream CI profile: sdkconfig.defaults +
+            sdkconfig.pppos-test + sdkconfig.camera-stream-ci.
+            OV3660 camera, cellular PPPoS and WSS camera publisher are enabled.
+            WSS URL is intentionally wss://ci.invalid/v1/device/ingest.
+            This package is for compile/profile validation only; it will not connect
+            to a real gateway until a production endpoint and device credentials
+            are configured. Audio, camera stress loop and AT diagnostic mode remain disabled.
+
+            Write only these files at exactly these offsets:
+            0x0000 bootloader.bin
+            0x8000 partition-table.bin
+            0x10000 ravatronix_firmware.bin
+
+            This three-file package preserves NVS, PHY-init and storage partitions.
+            Do not use erase_flash or full-chip erase. Confirm the target is ESP32-S3-N16R8.
+            EOF
+
+            python - <<'PY'
+            from hashlib import sha256
+            from pathlib import Path
+            from zipfile import ZIP_DEFLATED, ZipFile
+
+            parts = Path("build-camera-stream/flash-parts")
+            files = sorted(p for p in parts.iterdir() if p.is_file() and p.name != "SHA256SUMS.txt")
+            sums = "".join(f"{sha256(p.read_bytes()).hexdigest()}  {p.name}\\n" for p in files)
+            (parts / "SHA256SUMS.txt").write_text(sums, encoding="utf-8")
+            package = Path("build-camera-stream/Ravatronix-ESP32S3-N16R8-Camera-Stream-Flash-Parts.zip")
+            with ZipFile(package, "w", compression=ZIP_DEFLATED) as archive:
+                for item in sorted(parts.iterdir()):
+                    if item.is_file():
+                        archive.write(item, arcname=item.name)
+            assert package.is_file() and package.stat().st_size > 0
+            print(f"CAMERA_STREAM_FLASH_PACKAGE={package}")
+            print(f"CAMERA_STREAM_FLASH_PACKAGE_SHA256={sha256(package.read_bytes()).hexdigest()}")
+            PY
+            test -s build-camera-stream/Ravatronix-ESP32S3-N16R8-Camera-Stream-Flash-Parts.zip
+
+      - name: Upload NVS-preserving camera-stream flash package
+        if: steps.camera_stream.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ravatronix-ESP32S3-N16R8-Camera-Stream-Flash-Parts
+          path: firmware/esp32_s3/build-camera-stream/flash-parts/
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Mark workflow failed when any build failed
         if: steps.build.outcome == 'failure' || steps.pppos.outcome == 'failure' || steps.camera_stream.outcome == 'failure'
         run: |
