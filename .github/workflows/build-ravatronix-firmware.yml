@@ -190,7 +190,7 @@ jobs:
             grep "^CONFIG_RAVA_ENABLE_CELLULAR=y$" build-camera-stream/sdkconfig
             grep "^CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y$" build-camera-stream/sdkconfig
             grep "^CONFIG_RAVA_ENABLE_CAMERA_STREAM=y$" build-camera-stream/sdkconfig
-            grep '^CONFIG_RAVA_CAMERA_STREAM_URL="wss://ci.invalid/v1/device/ingest"$' build-camera-stream/sdkconfig
+            grep -Fqx 'CONFIG_RAVA_CAMERA_STREAM_URL="wss://ci.invalid/v1/device/ingest"' build-camera-stream/sdkconfig || { echo "ERROR: expected camera-stream URL is missing from generated sdkconfig"; grep -n "RAVA_CAMERA_STREAM_URL" build-camera-stream/sdkconfig || true; exit 1; }
             ! grep -q "^CONFIG_RAVA_ENABLE_AUDIO=y$" build-camera-stream/sdkconfig
             ! grep -q "^#define CONFIG_RAVA_ENABLE_AUDIO 1$" build-camera-stream/config/sdkconfig.h
             ! grep -q "^CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC=y$" build-camera-stream/sdkconfig
