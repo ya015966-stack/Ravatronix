@@ -178,6 +178,11 @@ jobs:
             idf.py -B build-camera-stream -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.pppos-test;sdkconfig.camera-stream-ci" -D SDKCONFIG="build-camera-stream/sdkconfig" reconfigure
 
             echo "=== Verify camera-stream CI configuration ==="
+            echo "=== Camera-stream config diagnostics ==="
+            grep -n "RAVA_CAMERA_STREAM" sdkconfig.camera-stream-ci || true
+            grep -n "RAVA_CAMERA_STREAM" build-camera-stream/sdkconfig || true
+            grep -n "RAVA_CAMERA_STREAM" build-camera-stream/config/sdkconfig.h || true
+            echo "=== End camera-stream config diagnostics ==="
             grep "^CONFIG_RAVA_ENABLE_CAMERA=y$" build-camera-stream/sdkconfig
             grep "^CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED=y$" build-camera-stream/sdkconfig
             grep "^CONFIG_RAVA_ENABLE_CELLULAR=y$" build-camera-stream/sdkconfig
