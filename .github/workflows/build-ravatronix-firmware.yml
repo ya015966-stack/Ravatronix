@@ -190,7 +190,7 @@ jobs:
             grep "^CONFIG_RAVA_ENABLE_CELLULAR=y$" build-camera-stream/sdkconfig
             grep "^CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y$" build-camera-stream/sdkconfig
             grep "^CONFIG_RAVA_ENABLE_CAMERA_STREAM=y$" build-camera-stream/sdkconfig
-            python -c 'from pathlib import Path; p=Path("build-camera-stream/sdkconfig"); expected="CONFIG_RAVA_CAMERA_STREAM_URL="+chr(34)+"wss://ci.invalid/v1/device/ingest"+chr(34); lines=[line.strip() for line in p.read_text(encoding="utf-8").splitlines()]; candidates=[line for line in lines if "RAVA_CAMERA_STREAM_URL" in line]; print("Camera-stream URL candidates:", candidates); assert expected in lines, "expected camera-stream URL is missing"; print("Camera-stream URL validation passed.")'
+            grep -Fqx "CONFIG_RAVA_CAMERA_STREAM_URL=\"wss://ci.invalid/v1/device/ingest\"" build-camera-stream/sdkconfig
             echo "Camera-stream URL check completed; continuing configuration safety checks."
             ! grep -q "^CONFIG_RAVA_ENABLE_AUDIO=y$" build-camera-stream/sdkconfig
             ! grep -q "^#define CONFIG_RAVA_ENABLE_AUDIO 1$" build-camera-stream/config/sdkconfig.h
