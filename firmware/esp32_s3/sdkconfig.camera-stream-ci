@@ -1,0 +1,5 @@
+# CI profile: compile the active WSS publisher against the deployed Gateway URL; CI does not run device networking.
+# Inherits confirmed camera and isolated cellular settings; does not alter device defaults.
+CONFIG_RAVA_ENABLE_CAMERA_STREAM=y
+CONFIG_RAVA_CAMERA_STREAM_URL="wss://ravatronix-camera-gateway-production.up.railway.app/v1/camera/device"
+CONFIG_RAVA_CAMERA_STREAM_FPS=2

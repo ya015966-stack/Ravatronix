@@ -13,13 +13,15 @@ permissions:
 
 # Keep one firmware build active per branch; newer commits supersede older runs.
 concurrency:
-  group: ravatronix-firmware-${{ github.ref }}
+  group: ravatronix-firmware-v2-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # Three isolated ESP-IDF builds run sequentially; the camera-stream profile
+    # needs its own full compile budget after the normal and PPPoS builds.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -158,8 +160,110 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Mark workflow failed when either build failed
-        if: steps.build.outcome == 'failure' || steps.pppos.outcome == 'failure'
+      # Isolated compile-only profile: compiles the active WSS publisher against the deployed Gateway URL.
+      # GitHub Actions builds firmware only; it does not run the device networking task.
+      - name: Build camera-stream-enabled CI profile
+        id: camera_stream
+        continue-on-error: true
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.3.2
+          target: esp32s3
+          path: firmware/esp32_s3
+          command: |
+            set -euo pipefail
+            echo "=== Camera stream enabled compile-only profile ==="
+            python -m pip install pytest
+            python -m pytest tests/host -q
+            idf.py -B build-camera-stream -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.pppos-test;sdkconfig.camera-stream-ci" -D SDKCONFIG="build-camera-stream/sdkconfig" reconfigure
+
+            echo "=== Verify camera-stream CI configuration ==="
+            echo "=== Camera-stream config diagnostics ==="
+            grep -n "RAVA_CAMERA_STREAM" sdkconfig.camera-stream-ci || true
+            grep -n "RAVA_CAMERA_STREAM" build-camera-stream/sdkconfig || true
+            grep -n "RAVA_CAMERA_STREAM" build-camera-stream/config/sdkconfig.h || true
+            grep -nE "RAVA_ENABLE_AUDIO|RAVA_ENABLE_MODEM_AT_DIAGNOSTIC" build-camera-stream/sdkconfig || true
+            grep -nE "CONFIG_RAVA_ENABLE_AUDIO|CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC" build-camera-stream/config/sdkconfig.h || true
+            echo "=== End camera-stream config diagnostics ==="
+            grep "^CONFIG_RAVA_ENABLE_CAMERA=y$" build-camera-stream/sdkconfig
+            grep "^CONFIG_RAVA_CAMERA_PINMAP_CONFIRMED=y$" build-camera-stream/sdkconfig
+            grep "^CONFIG_RAVA_ENABLE_CELLULAR=y$" build-camera-stream/sdkconfig
+            grep "^CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y$" build-camera-stream/sdkconfig
+            grep "^CONFIG_RAVA_ENABLE_CAMERA_STREAM=y$" build-camera-stream/sdkconfig
+            grep -Fqx "CONFIG_RAVA_CAMERA_STREAM_URL=\"wss://ravatronix-camera-gateway-production.up.railway.app/v1/camera/device\"" build-camera-stream/sdkconfig
+            echo "Camera-stream URL check completed; continuing configuration safety checks."
+            ! grep -q "^CONFIG_RAVA_ENABLE_AUDIO=y$" build-camera-stream/sdkconfig
+            ! grep -q "^#define CONFIG_RAVA_ENABLE_AUDIO 1$" build-camera-stream/config/sdkconfig.h
+            ! grep -q "^CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC=y$" build-camera-stream/sdkconfig
+            ! grep -q "^#define CONFIG_RAVA_ENABLE_MODEM_AT_DIAGNOSTIC 1$" build-camera-stream/config/sdkconfig.h
+            ! grep -q "^CONFIG_RAVA_CAMERA_STRESS_TEST=y$" build-camera-stream/sdkconfig
+            ! grep -q "unknown kconfig symbol" build-camera-stream/config/sdkconfig.h
+
+            echo "=== Starting ESP-IDF camera-stream compile ==="
+            idf.py -B build-camera-stream -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.pppos-test;sdkconfig.camera-stream-ci" -D SDKCONFIG="build-camera-stream/sdkconfig" build
+            echo "CAMERA_STREAM_CI_BUILD_RESULT=SUCCESS"
+
+            echo "=== Create NVS-preserving camera-stream flash package ==="
+            python tools/package_flash_parts.py --build-dir build-camera-stream
+            test -s build-camera-stream/flash-parts/bootloader.bin
+            test -s build-camera-stream/flash-parts/partition-table.bin
+            test -s build-camera-stream/flash-parts/ravatronix_firmware.bin
+
+            cat > build-camera-stream/flash-parts/FLASH-INSTRUCTIONS.txt <<'EOF'
+            RAVATRONIX ESP32-S3-N16R8 — CAMERA STREAM FLASH PARTS
+            ESP-IDF: v5.3.2
+            Target: ESP32-S3
+            Flash: 16 MB, DIO, 40 MHz
+
+            Dedicated camera-stream CI profile: sdkconfig.defaults +
+            sdkconfig.pppos-test + sdkconfig.camera-stream-ci.
+            OV3660 camera, cellular PPPoS and WSS camera publisher are enabled.
+            WSS URL is set to the deployed Gateway device endpoint:
+            wss://ravatronix-camera-gateway-production.up.railway.app/v1/camera/device.
+            This package is for compile/profile validation only; GitHub Actions does not
+            run the firmware on a device or attempt a live Gateway connection. Device
+            credentials remain provisioned in NVS and are not included in this package. Audio, camera stress loop and AT diagnostic mode remain disabled.
+
+            Write only these files at exactly these offsets:
+            0x0000 bootloader.bin
+            0x8000 partition-table.bin
+            0x10000 ravatronix_firmware.bin
+
+            This three-file package preserves NVS, PHY-init and storage partitions.
+            Do not use erase_flash or full-chip erase. Confirm the target is ESP32-S3-N16R8.
+            EOF
+
+            python - <<'PY'
+            from hashlib import sha256
+            from pathlib import Path
+            from zipfile import ZIP_DEFLATED, ZipFile
+
+            parts = Path("build-camera-stream/flash-parts")
+            files = sorted(p for p in parts.iterdir() if p.is_file() and p.name != "SHA256SUMS.txt")
+            sums = "".join(f"{sha256(p.read_bytes()).hexdigest()}  {p.name}\\n" for p in files)
+            (parts / "SHA256SUMS.txt").write_text(sums, encoding="utf-8")
+            package = Path("build-camera-stream/Ravatronix-ESP32S3-N16R8-Camera-Stream-Flash-Parts.zip")
+            with ZipFile(package, "w", compression=ZIP_DEFLATED) as archive:
+                for item in sorted(parts.iterdir()):
+                    if item.is_file():
+                        archive.write(item, arcname=item.name)
+            assert package.is_file() and package.stat().st_size > 0
+            print(f"CAMERA_STREAM_FLASH_PACKAGE={package}")
+            print(f"CAMERA_STREAM_FLASH_PACKAGE_SHA256={sha256(package.read_bytes()).hexdigest()}")
+            PY
+            test -s build-camera-stream/Ravatronix-ESP32S3-N16R8-Camera-Stream-Flash-Parts.zip
+
+      - name: Upload NVS-preserving camera-stream flash package
+        if: steps.camera_stream.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ravatronix-ESP32S3-N16R8-Camera-Stream-Flash-Parts
+          path: firmware/esp32_s3/build-camera-stream/flash-parts/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Mark workflow failed when any build failed
+        if: steps.build.outcome == 'failure' || steps.pppos.outcome == 'failure' || steps.camera_stream.outcome == 'failure'
         run: |
           echo "One or more firmware builds failed. Inspect the workflow logs and build report."
           exit 1
