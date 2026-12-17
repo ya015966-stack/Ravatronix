@@ -205,7 +205,7 @@ void app_main(void)
         ESP_LOGE(TAG, "cellular network startup failed: %s", esp_err_to_name(net_err));
     }
 #if CONFIG_RAVA_ENABLE_CAMERA_STREAM
-    else if (identity_ready && s_camera_ready) {
+    if (net_err == ESP_OK && identity_ready && s_camera_ready) {
         esp_err_t stream_err = camera_stream_service_start();
         if (stream_err != ESP_OK) {
             ESP_LOGE(TAG, "camera stream service startup failed: %s",
@@ -214,7 +214,7 @@ void app_main(void)
     }
 #endif
 #if CONFIG_RAVA_ENABLE_NETWORK_PROBE
-    else {
+    if (net_err == ESP_OK) {
         esp_err_t probe_err = network_probe_start();
         if (probe_err != ESP_OK) {
             ESP_LOGE(TAG, "network probe startup failed: %s", esp_err_to_name(probe_err));
