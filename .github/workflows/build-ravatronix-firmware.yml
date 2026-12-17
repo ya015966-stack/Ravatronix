@@ -13,7 +13,7 @@ permissions:
 
 # Keep one firmware build active per branch; newer commits supersede older runs.
 concurrency:
-  group: ravatronix-firmware-${{ github.ref }}
+  group: ravatronix-firmware-v2-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
