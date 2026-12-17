@@ -92,8 +92,8 @@ menu "Ravatronix firmware"
         depends on RAVA_ENABLE_CAMERA_STREAM
         default ""
         help
-            Must be a wss:// URL ending in /v1/device/ingest. Leave empty until
-            the separately hosted live gateway has TLS and device authentication configured.
+            Must be the deployed Gateway's secure device endpoint ending in
+            /v1/camera/device. Keep cellular and streaming disabled in default builds.
 
     config RAVA_CAMERA_STREAM_FPS
         int "Maximum camera stream frame rate"
