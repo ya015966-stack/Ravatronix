@@ -160,8 +160,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # Isolated compile-only profile: compiles the active WSS publisher but never connects.
-      # Uses a reserved invalid hostname and does not change the normal device sdkconfig.
+      # Isolated compile-only profile: compiles the active WSS publisher against the deployed Gateway URL.
+      # GitHub Actions builds firmware only; it does not run the device networking task.
       - name: Build camera-stream-enabled CI profile
         id: camera_stream
         continue-on-error: true
@@ -190,7 +190,7 @@ jobs:
             grep "^CONFIG_RAVA_ENABLE_CELLULAR=y$" build-camera-stream/sdkconfig
             grep "^CONFIG_RAVA_MODEM_ELECTRICAL_CONFIRMED=y$" build-camera-stream/sdkconfig
             grep "^CONFIG_RAVA_ENABLE_CAMERA_STREAM=y$" build-camera-stream/sdkconfig
-            grep -Fqx "CONFIG_RAVA_CAMERA_STREAM_URL=\"wss://ci.invalid/v1/device/ingest\"" build-camera-stream/sdkconfig
+            grep -Fqx "CONFIG_RAVA_CAMERA_STREAM_URL=\"wss://ravatronix-camera-gateway-production.up.railway.app/v1/camera/device\"" build-camera-stream/sdkconfig
             echo "Camera-stream URL check completed; continuing configuration safety checks."
             ! grep -q "^CONFIG_RAVA_ENABLE_AUDIO=y$" build-camera-stream/sdkconfig
             ! grep -q "^#define CONFIG_RAVA_ENABLE_AUDIO 1$" build-camera-stream/config/sdkconfig.h
@@ -218,10 +218,11 @@ jobs:
             Dedicated camera-stream CI profile: sdkconfig.defaults +
             sdkconfig.pppos-test + sdkconfig.camera-stream-ci.
             OV3660 camera, cellular PPPoS and WSS camera publisher are enabled.
-            WSS URL is intentionally wss://ci.invalid/v1/device/ingest.
-            This package is for compile/profile validation only; it will not connect
-            to a real gateway until a production endpoint and device credentials
-            are configured. Audio, camera stress loop and AT diagnostic mode remain disabled.
+            WSS URL is set to the deployed Gateway device endpoint:
+            wss://ravatronix-camera-gateway-production.up.railway.app/v1/camera/device.
+            This package is for compile/profile validation only; GitHub Actions does not
+            run the firmware on a device or attempt a live Gateway connection. Device
+            credentials remain provisioned in NVS and are not included in this package. Audio, camera stress loop and AT diagnostic mode remain disabled.
 
             Write only these files at exactly these offsets:
             0x0000 bootloader.bin
