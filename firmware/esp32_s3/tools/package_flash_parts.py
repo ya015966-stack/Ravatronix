@@ -44,6 +44,11 @@ def sha256(path: Path) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--build-dir", type=Path, default=Path("build"))
+    parser.add_argument(
+        "--instructions-file",
+        type=Path,
+        help="Use build-specific instructions instead of the built-in default.",
+    )
     args = parser.parse_args()
     build = args.build_dir
 
@@ -61,10 +66,16 @@ def main() -> None:
             raise SystemExit(f"missing/empty flash component: {source}")
         (parts / name).write_bytes(source.read_bytes())
 
-    (parts / "FLASH-INSTRUCTIONS.txt").write_text(INSTRUCTIONS, encoding="utf-8")
+    instructions = INSTRUCTIONS
+    if args.instructions_file is not None:
+        if not args.instructions_file.is_file() or args.instructions_file.stat().st_size == 0:
+            raise SystemExit(f"missing/empty flash instructions: {args.instructions_file}")
+        instructions = args.instructions_file.read_text(encoding="utf-8")
+    (parts / "FLASH-INSTRUCTIONS.txt").write_text(instructions, encoding="utf-8")
 
     checksums = []
-    for item in sorted(parts.iterdir()):
+    for name in (*sources.keys(), "FLASH-INSTRUCTIONS.txt"):
+        item = parts / name
         checksums.append(f"{sha256(item)}  {item.name}")
     (parts / "SHA256SUMS.txt").write_text("\n".join(checksums) + "\n", encoding="utf-8")
 
