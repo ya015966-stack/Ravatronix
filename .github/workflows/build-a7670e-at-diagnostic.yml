@@ -39,7 +39,7 @@ jobs:
           command: |
             set -euo pipefail
             python -m pip install pytest
-            python -m pytest ../../tests/host -q
+            python -m pytest tests/host ../../tests/host -q
 
             idf.py -B build-at-diagnostic -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.at-diagnostic" -D SDKCONFIG="build-at-diagnostic/sdkconfig" reconfigure
 
