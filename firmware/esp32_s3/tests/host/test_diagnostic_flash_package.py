@@ -36,6 +36,8 @@ class DiagnosticFlashPackageTests(unittest.TestCase):
                 zipped_checksums = zf.read("SHA256SUMS.txt").decode("utf-8")
             self.assertEqual(zipped_instructions, instructions.read_text(encoding="utf-8"))
             self.assertEqual(zipped_checksums, (parts / "SHA256SUMS.txt").read_text(encoding="utf-8"))
+            self.assertNotIn("SHA256SUMS.txt", zipped_checksums)
+            self.assertEqual(len(zipped_checksums.strip().splitlines()), 4)
             for name in ("FLASH-INSTRUCTIONS.txt", "bootloader.bin",
                          "partition-table.bin", "ravatronix_firmware.bin"):
                 expected = hashlib.sha256((parts / name).read_bytes()).hexdigest()
