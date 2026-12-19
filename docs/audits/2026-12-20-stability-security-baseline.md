@@ -74,13 +74,14 @@ The hardware evidence above is drawn from previously captured project test logs.
 
 ## 3. CI audit — confirmed issues on `main`
 
-### Missing paths referenced by workflows
+### Branch-coupled paths and package consistency
 
-- `.github/workflows/build-ravatronix-firmware.yml` runs `python -m pytest tests/host -q`, but `tests/host` is absent from the current `main` tree.
-- `.github/workflows/build-a7670e-at-diagnostic.yml` also runs `tests/host` and invokes `python tools/package_flash_parts.py`; neither path exists in the current `main` tree.
-- The integrated firmware workflow explicitly checks out `feat/firmware-integration` even when manually dispatched from another branch. This may be intentional, but the workflow must say so and expose the target ref as an explicit input or be renamed as a pinned integration-branch build.
+- The default `main` tree does not contain `firmware/esp32_s3/tests/host` or `firmware/esp32_s3/tools/package_flash_parts.py`. However, these paths do exist on the specific branches checked out by the existing workflows: `feat/firmware-integration` contains host tests, and `fix/a7670e-at-diagnostic-build` contains both host tests and its package script. Therefore, the original workflow references are **not unconditionally broken**; they are tightly coupled to those branches.
+- `.github/workflows/build-ravatronix-firmware.yml` explicitly checks out `feat/firmware-integration` even when manually dispatched from another branch. This is a pinned-branch build, not a build of the selected branch. The workflow should be renamed/documented accordingly or expose the target ref as an explicit input.
+- The AT diagnostic package script on `fix/a7670e-at-diagnostic-build` creates the ZIP before the workflow overwrites `FLASH-INSTRUCTIONS.txt` and regenerates `SHA256SUMS.txt` in the folder. The uploaded folder and ZIP can therefore contain different instructions/checksums. This is a confirmed packaging consistency defect.
+- Manual dispatch from `main` is unsafe as a build assumption because the branch-specific source tree and helper paths are not present there. Dispatch should be limited/documented to the intended branch or use an explicit target ref.
 
-These are repository-structure defects, not evidence that the C firmware itself fails to compile. Repair by either restoring the intended scripts/tests with tests, or removing/replacing those steps with valid current paths. Do not silently skip a required test.
+These are branch-coupling and artifact-consistency issues, not evidence that the C firmware itself fails to compile. Keep the host tests; repair packaging order and make the target ref explicit rather than silently skipping validation.
 
 ### Workflow consistency and trigger gaps
 
