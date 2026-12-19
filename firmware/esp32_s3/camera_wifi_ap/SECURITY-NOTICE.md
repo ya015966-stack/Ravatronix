@@ -1,6 +1,6 @@
 # Security notice — development-only camera sketch
 
-<badge>Not production-ready</badge>
+**DEVELOPMENT ONLY — NOT PRODUCTION READY**
 
 This Arduino sketch is retained only as a historical/local camera bring-up example.
 
