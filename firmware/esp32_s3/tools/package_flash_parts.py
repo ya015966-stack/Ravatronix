@@ -74,7 +74,8 @@ def main() -> None:
     (parts / "FLASH-INSTRUCTIONS.txt").write_text(instructions, encoding="utf-8")
 
     checksums = []
-    for item in sorted(parts.iterdir()):
+    for name in (*sources.keys(), "FLASH-INSTRUCTIONS.txt"):
+        item = parts / name
         checksums.append(f"{sha256(item)}  {item.name}")
     (parts / "SHA256SUMS.txt").write_text("\n".join(checksums) + "\n", encoding="utf-8")
 
