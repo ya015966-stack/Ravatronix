@@ -21,6 +21,7 @@ class CameraWifiQuarantineTests(unittest.TestCase):
 
     def test_password_is_never_written_to_serial(self):
         self.assertNotIn('Serial.println(AP_PASSWORD)', self.source)
+        self.assertNotIn('Serial.printf("[RAVA] Password:', self.source)
 
     def test_wildcard_cors_is_not_enabled(self):
         self.assertNotIn('"Access-Control-Allow-Origin", "*"', self.source)
