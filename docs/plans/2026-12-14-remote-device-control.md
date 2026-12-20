@@ -61,8 +61,10 @@ Deliver secure remote status, camera viewing, and carefully bounded command hand
 
 - [ ] Validate human Supabase access tokens server-side.
 - [ ] Enforce owner-to-device authorization from trusted database state.
+- [ ] Enforce an explicit device-status allowlist. Live schema allows `unregistered`, `offline`, `online`, and `maintenance`; reviewed Gateway code rejects only `unregistered`, so `maintenance` is currently not blocked.
 - [ ] Add/verify short-lived viewer and control capabilities.
-- [ ] Revalidate viewer authorization during long-lived WebSocket sessions.
+- [x] Revalidate viewer authorization during long-lived WebSocket sessions (viewer token recheck every 300 seconds is present in PR #4 head).
+- [ ] Revalidate device credentials/status during long-lived device sockets; current device key is checked only at connection time, so key rotation/status changes do not terminate an already-open socket.
 - [ ] Revoke sessions on user-token expiry, ownership change, device disablement, or key-version change.
 - [ ] Keep service-role credentials server-side and redact secrets from logs.
 - [ ] Add tests for owner A/B isolation, invalid/expired/revoked sessions, capability mismatch, and rate limits.
