@@ -3,6 +3,8 @@
 #include <WiFi.h>
 #include "esp_http_server.h"
 
+// DEVELOPMENT ONLY — NOT FOR UNTRUSTED NETWORKS.
+
 // This legacy HTTP camera sketch is intentionally unavailable to normal builds.
 // It has no transport encryption or per-route authentication and is not the
 // Ravatronix remote-camera product path.
@@ -182,7 +184,6 @@ void setup() {
   }
 
   Serial.printf("[RAVA] Wi-Fi: %s\n", AP_SSID);
-  Serial.printf("[RAVA] Password: %s\n", AP_PASSWORD);
   Serial.printf("[RAVA] Open http://%s in your phone browser.\n", WiFi.softAPIP());
 
   if (startCameraServer()) {
