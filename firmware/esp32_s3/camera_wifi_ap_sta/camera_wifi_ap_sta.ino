@@ -7,10 +7,28 @@
 #include <cstring>
 #include <cstdio>
 
+// Legacy AP+STA provisioning exposes unauthenticated HTTP camera and Wi-Fi
+// credential routes. It is intentionally blocked unless explicitly enabled
+// for an isolated development bench.
+#ifndef RAVA_ENABLE_INSECURE_CAMERA_APSTA
+#error "Legacy AP+STA provisioning is development-only; explicitly opt in to build."
+#endif
+
+#ifndef RAVA_CAMERA_AP_PASSWORD
+#error "Supply a private RAVA_CAMERA_AP_PASSWORD at build time; never commit it."
+#endif
+
+#ifdef RAVA_PRODUCTION_BUILD
+#error "Unauthenticated HTTP camera/provisioning routes are forbidden in production."
+#endif
+
+static_assert(sizeof(RAVA_CAMERA_AP_PASSWORD) - 1 >= 12,
+              "Development AP password must contain at least 12 characters.");
+
 // Ravatronix ESP32-S3-N16R8 + OV3660
 // Independent AP+STA build. The original AP-only firmware remains unchanged.
 static const char *AP_SSID = "Ravatronix-Camera";
-static const char *AP_PASSWORD = "RavaCam2026";
+static const char *AP_PASSWORD = RAVA_CAMERA_AP_PASSWORD;
 
 #define PWDN_GPIO_NUM  -1
 #define RESET_GPIO_NUM -1
@@ -175,7 +193,6 @@ static esp_err_t capture_handler(httpd_req_t *req) {
 static esp_err_t stream_handler(httpd_req_t *req) {
   esp_err_t result = httpd_resp_set_type(req, "multipart/x-mixed-replace;boundary=ravaframe");
   if (result != ESP_OK) return result;
-  httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
   char header[80];
   while (true) {
     camera_fb_t *fb = esp_camera_fb_get();
@@ -210,7 +227,11 @@ static bool startCameraServer() {
     { .uri = "/status", .method = HTTP_GET, .handler = status_handler, .user_ctx = nullptr }
   };
   for (auto &route : routes) {
-    if (httpd_register_uri_handler(camera_httpd, &route) != ESP_OK) return false;
+    if (httpd_register_uri_handler(camera_httpd, &route) != ESP_OK) {
+      httpd_stop(camera_httpd);
+      camera_httpd = nullptr;
+      return false;
+    }
   }
   return true;
 }
