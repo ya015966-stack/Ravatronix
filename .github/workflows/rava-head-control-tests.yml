@@ -1,0 +1,30 @@
+name: Rava Head Control — host behavior tests
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "firmware/esp32_s3/components/rava_head_control/**"
+      - "tests/rava_head_control/**"
+      - ".github/workflows/rava-head-control-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Compile hardware-independent head control tests
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic \
+            -Ifirmware/esp32_s3/components/rava_head_control/include \
+            firmware/esp32_s3/components/rava_head_control/rava_head_control.c \
+            tests/rava_head_control/test_rava_head_control.c \
+            -lm -o /tmp/rava-head-control-tests
+
+      - name: Run head control behavior tests
+        run: /tmp/rava-head-control-tests

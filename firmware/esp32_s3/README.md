@@ -11,6 +11,13 @@ A separate ESP-IDF 5.3.2 baseline profile is available in [`rava_s3_core/`](rava
 The isolated [`rava_modem_mock/`](rava_modem_mock/) profile uses ESP-IDF 5.3.2 and UART1 on TX GPIO48 / RX GPIO47, matching the current AT-diagnostic firmware mapping documented in the build workflow. It talks to a deterministic esp32sim Socket Board peer at 115200 baud. Because Socket Board support landed after the 0.4.0 release, this workflow builds esp32sim from pinned source commit `dbd421aef19322325c9a2def1774826ffce27e1b` instead of using the 0.4.0 binary release. The peer returns two `+CPIN: NOT READY` responses before `+CPIN: READY`, then two `+CEREG: 0,2` searching responses before `+CEREG: 0,1`, followed by a fixed signal-quality response.
 
 Run the host-side scenario tests with `python3 -m unittest discover -s tests/esp32sim -v`. The [GitHub Actions workflow](../../.github/workflows/rava-modem-mock-sim.yml) builds and boots the isolated image and verifies retry-state markers. This validates UART framing, AT parsing and the test firmware's retry state machine against a mock peer only. It does **not** emulate a physical A7670E, SIM/eSIM, LTE registration, RF conditions, PPP/PPPoS, power behavior or carrier network. No production firmware or hardware configuration is changed by this profile.
+
+## Head control core: `rava_head_control`
+
+The reusable [`rava_head_control`](components/rava_head_control/) component contains hardware-independent state logic for the planned two-axis SG90 head. It clamps target angles to caller-provided limits and advances motion by bounded logical steps. Host tests run through [`rava-head-control-tests.yml`](../../.github/workflows/rava-head-control-tests.yml).
+
+This is **not yet integrated** into `app_main` or the production firmware. It does not assign GPIOs, configure LEDC/PWM, select servo pulse widths, or define servo power wiring. The 0..180 degree range is only a nominal software domain; actual SG90 and mechanism limits must be calibrated before hardware control is designed.
+
 ## Phase 1 — safe baseline
 - [ ] Confirm exact board manufacturer/revision and pinout.
 - [ ] Select ESP32-S3 in the build environment; use 16 MB flash only if confirmed by the module/board specification.
