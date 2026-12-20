@@ -41,6 +41,32 @@ Supabase Auth + Postgres
 - The Android app may contact Supabase Auth for login/session refresh only. Device operations go through the gateway.
 - The local Web UI is a fallback interface on the local device/network and must use the same authorization and command-safety contract where applicable. It is not a public gateway replacement.
 
+## 2.1 Repository-observed implementation (not a production deployment)
+
+The following source-level state was checked during this review. Some code is on open feature/review branches and must not be mistaken for merged or deployed functionality.
+
+| Area | Observed source behavior | Status / gap |
+|---|---|---|
+| REST snapshot upload | `POST /v1/devices/{device_id}/snapshots`; device bearer token is SHA-256 hashed and compared with `DEVICE_TOKEN_HASHES_JSON`; JPEG is limited to 2 MiB and stored in private S3-compatible object storage | Exists in the Backend REST source. This is a still-image feature, not live-video recording. Retention depends on storage lifecycle configuration. |
+| REST latest snapshot | `GET /v1/devices/{device_id}/snapshots/latest`; returns a short-lived signed object URL | Device-token protected; not yet a complete Android user-facing ownership API. |
+| Device live-camera socket | `WSS /v1/camera/device`; first message contains `device_uid` and a 64-hex-character `device_key`; Gateway hashes the supplied key with SHA-256 and compares it with `public.devices.device_key_hash` | Present in the Gateway implementation branch. This is static bearer authentication over WSS, not HMAC and not a challenge/session protocol. |
+| Phone live-camera socket | `WSS /v1/camera/watch/{device_uid}`; Supabase user access token is sent in the Authorization header; Gateway validates the user and checks `devices.owner_id` | Present in the Gateway implementation branch. Viewer authorization is revalidated every 300 seconds in the PR #4 head. |
+| Live frame relay | Binary JPEG frames up to 98,304 bytes are forwarded in memory; no queue or object-storage write in the live Gateway | One process-local device socket and one viewer per device; one Gateway replica is assumed. |
+| Android preview | `CameraGatewayClient` opens the viewer WSS route with the Supabase access token and validates JPEG markers/size | Source exists on `feat/android-foundation`; README says the services are not yet wired into the main screen. Physical-device integration remains unverified. |
+| Android MP4 recording | `LocalMp4Recorder` uses MediaCodec, MediaMuxer, and MediaStore to write MP4 locally; CameraViewModel feeds received JPEG frames to it | Local recording code exists. A playable file and interruption/reconnect behavior have not yet been verified on the target phone. Session tokens are currently held in memory in the MVP. |
+
+### Current device-authentication limitation
+
+The current Gateway implementation sends a reusable device bearer key in the first WebSocket application message, protected in transit by WSS, then verifies its SHA-256 digest against the stored hash. This is not HMAC. The device credential is checked at connection time; the current implementation does not yet issue a short-lived device session or periodically revalidate the device key while the socket remains open. Credential rotation/revocation therefore needs a defined active-socket invalidation path before production use.
+
+### Media distinction
+
+- **Live video:** transient Gateway relay only; no live frames are persisted by the Gateway.
+- **Recorded video:** Android-side MP4 pipeline writes to phone storage; source implementation exists, physical playback validation remains pending.
+- **Still snapshots:** the separate REST snapshot API currently stores JPEG objects in private S3-compatible storage and returns a signed URL. This existing photo behavior is not the video-recording path. Retention and deletion policy must be confirmed before treating snapshot storage as production-ready.
+
+The proposed challenge/session routes in section 4 are a future contract and do not describe the current WebSocket routes. They must be reconciled with the existing routes through a staged compatibility plan; do not silently replace the current device handshake.
+
 ## 3. Identity, enrollment, and ownership
 
 ### Identity is not authentication
