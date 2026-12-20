@@ -39,7 +39,9 @@ Deliver secure remote status, camera viewing, and carefully bounded command hand
 - [x] Record the SHA-256-hash/HMAC incompatibility as an unresolved design gate.
 - [x] Audit the backend REST snapshot routes and Gateway WebSocket routes/authentication in source. Confirmed: `/v1/devices/{device_id}/snapshots`, `/v1/devices/{device_id}/snapshots/latest`, `/v1/camera/device`, and `/v1/camera/watch/{device_uid}`.
 - [x] Inspect the Android camera/auth and local MP4 recorder source. Confirmed: Supabase sign-in, user-token WSS viewer handshake, JPEG frame validation, and local MediaCodec/MediaMuxer MP4 pipeline exist on `feat/android-foundation`; README still marks UI wiring and physical-device validation as pending.
-- [ ] Inspect the exact ESP32 publisher source/branch and confirm its WSS handshake, frame format, and reconnect behavior against the Gateway. Preserve the stable firmware and `network_service.c`.
+- [x] Inspect the camera publisher source on the open camera-stream branch. Its WSS route, device auth JSON, JPEG SOI/EOI checks, 98,304-byte frame ceiling, and start/stop flow match the current Gateway contract; the stream is feature-gated and disabled by default.
+- [x] Inspect the stable network service boundary without editing it: readiness currently means PPP/IP only, not trusted system time. The camera WSS client uses certificate-bundle validation, while the optional one-shot network probe owns SNTP/UDP-NTP; a cold-boot trusted-time gate is missing from the stream startup path.
+- [ ] Resolve the plaintext-NVS device-key storage blocker and define rotation/recovery. The reviewed firmware feature branch writes the 64-hex device key to NVS, while the default sdkconfig does not enable NVS encryption. Do not treat this as production-secure or alter hardware security settings in this phase.
 - [ ] Publish the final three-repository route/schema compatibility matrix with exact source paths, commit SHAs, and test evidence.
 
 **Exit gate:** No implementation begins until the three repositories agree on exact routes, payloads, authentication, session expiry, and error semantics.
