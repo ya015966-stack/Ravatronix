@@ -1,150 +1,115 @@
-# Ravatronix Remote Device Control Implementation Plan
+# Ravatronix Gateway-First Implementation Plan — Protocol v1.1.3
 
-> **For agentic workers:** Use the host's available task-by-task implementation workflow. Steps use checkbox (`- [ ]`) syntax for tracking.
+**Status:** Planning baseline only. No deployment, database migration, firmware flash, or merge is authorized by this plan.
 
-**Goal:** Enable secure remote ownership enrollment and cellular command delivery between the Android app, Supabase, and the ESP32-S3/A7670E device.
+## Goal
 
-**Architecture:** The Android app uses Supabase Auth and authenticated Edge Functions to enqueue owner-authorized commands. The ESP32-S3 initiates outbound HTTPS requests over A7670E/PPP, authenticates with an on-device ECDSA P-256 key, polls a Postgres-backed queue, and acknowledges execution. HTTPS polling is authoritative; Realtime may later be an app refresh hint only.
+Deliver secure remote status, camera viewing, and carefully bounded command handling for Ravatronix across ESP32-S3/A7670E, Backend/Gateway, Supabase, and Android.
 
-**Tech Stack:** Kotlin/Android, Jetpack Compose, Supabase Auth/Postgres/Edge Functions, TypeScript/Deno, ESP-IDF 5.3.2, FreeRTOS, mbedTLS, A7670E PPP.
+## Binding architecture
 
-## Global Constraints
+- Backend/Gateway is the only public Ravatronix application API and WSS surface.
+- Android uses Supabase Auth for human sign-in/session refresh, then calls the gateway with the user access token.
+- The gateway validates user identity and device ownership; Supabase remains a private backend dependency.
+- ESP32 communicates only with the gateway over outbound HTTPS/WSS. It never calls Supabase directly.
+- Local firmware retains basic control and safe-stop behavior without internet; advanced AI is online.
+- Android is the primary UI; local Web UI is fallback.
+- Video is recorded/stored on the phone only. The gateway relays live frames with bounded transient buffers and does not persist video.
+- Initial remote command allowlist: `get_status`, `capture_snapshot`. No actuator commands.
 
-- Preserve Build10 commit `b9c14efb60896f3d1572556f311afa48488e3f2d` as the firmware baseline; do not overwrite or merge it.
+## Global constraints
+
+- Preserve stable firmware baseline and existing `network_service.c`.
+- Do not alter eFuses, Secure Boot, Flash Encryption, NVS encryption, bootloader, or partition layout in this phase.
+- Do not change Supabase Production schema, RLS, Edge Functions, or secrets.
+- Do not deploy or activate Railway services.
+- Do not put service-role credentials in firmware/APK or logs.
 - Do not merge any open PR without explicit user approval.
-- Keep `register-device` fail-closed until secure owner-authenticated provisioning is complete.
-- Never put service-role keys, device private keys, claim credentials, or signing secrets in Android assets, firmware source, GitHub, or logs.
-- Device UID is an identifier, not an authenticator.
-- BLE bonding and BOOT-window activation do not by themselves prove ownership.
-- Device requests must use HTTPS certificate validation and signed requests with replay protection.
-- Keep existing `ingest-telemetry` v3 and `upload-camera-snapshot` v2 compatible until a staged migration is reviewed.
-- v1 command allowlist is `get_status` and `capture_snapshot` only. No motor or actuator command.
-- No production database migration or Edge Function deployment until the migration and authorization tests pass and are explicitly reviewed.
+- Work only in isolated feature/documentation branches; keep the known-good baseline intact.
+- Treat all proposed API routes below as placeholders until reconciled with the actual backend source.
 
----
+## Work sequence
 
-### Task 1: Secure device identity and owner claim
+### Phase 0 — Contract and repository reconciliation (current)
 
-**Files:**
-- Create: `firmware/esp32_s3/components/device_identity/CMakeLists.txt` (proposed)
-- Create: `firmware/esp32_s3/components/device_identity/include/device_identity.h` (proposed)
-- Create: `firmware/esp32_s3/components/device_identity/device_identity.c` (proposed)
-- Modify: `firmware/esp32_s3/main/CMakeLists.txt` (observed)
-- Modify: `firmware/esp32_s3/main/Kconfig.projbuild` (observed)
-- Create: `supabase/functions/claim-device/index.ts` (proposed in the backend source repository; repository path must be confirmed before implementation)
-- Test: device identity unit tests and Edge Function claim tests (proposed)
+- [x] Correct the architecture from direct Supabase access to gateway-first.
+- [x] Record that Android Auth is the only direct app-to-Supabase interaction; all device operations go through gateway.
+- [x] Record phone-only video recording and no permanent gateway video storage.
+- [x] Record that the device bootstrap must not require SNTP.
+- [x] Record the SHA-256-hash/HMAC incompatibility as an unresolved design gate.
+- [ ] Audit actual backend routes, authentication middleware, device session model, camera WebSocket flow, and Supabase adapter.
+- [ ] Compare actual Android API client/auth flow against the gateway contract.
+- [ ] Compare firmware transport interfaces against the gateway contract without modifying the stable network service.
+- [ ] Publish a route/schema compatibility matrix with verified source paths and tests.
 
-**Interfaces:**
-- Produces `device_identity_init()`, `device_identity_get_uid()`, `device_identity_get_public_key()`, and `device_identity_sign()`.
-- Device key algorithm: ECDSA P-256/SHA-256; public key encoded as DER SubjectPublicKeyInfo.
-- Claim flow consumes an authenticated user JWT, a one-time claim credential or local enrollment state, and a server challenge; produces a single owner/device binding.
+**Exit gate:** No implementation begins until the three repositories agree on exact routes, payloads, authentication, session expiry, and error semantics.
 
-- [ ] Add failing tests for UID formatting, keypair creation, public-key export, challenge signature verification, one-time claim replay, expired claim, and already-owned device.
-- [ ] Run focused tests and confirm missing identity/claim behavior fails.
-- [ ] Implement key generation and key storage behind explicit hardware-security configuration gates. Require Secure Boot v2 and flash/NVS encryption verification before production key persistence is enabled.
-- [ ] Implement claim validation so only a valid authenticated owner plus a one-time claim credential and valid device proof can bind a device. Reject UID-only claims and any attempt to overwrite an existing owner.
-- [ ] Verify all identity and claim tests pass; verify private key bytes never appear in logs or exported firmware diagnostics.
-- [ ] Run ESP-IDF component build and Edge Function tests.
-- [ ] Commit this independently passing deliverable.
+### Phase 1 — Device enrollment and authentication design
 
-### Task 2: Device signed HTTPS client and command polling
+- [ ] Trace existing device UID, key-hash, provisioning, and fail-closed registration behavior.
+- [ ] Choose a device proof primitive compatible with the actual storage/recovery constraints.
+- [ ] Define challenge generation, one-time nonce consumption, expiry, replay protection, rate limiting, and error responses.
+- [ ] Define device credential provisioning, rotation, revocation, and recovery without irreversible hardware changes.
+- [ ] Test initial challenge/session acquisition without relying on SNTP.
+- [ ] Define short-lived device session issuance and separate camera/control capabilities.
 
-**Files:**
-- Modify: `firmware/esp32_s3/components/backend_client/CMakeLists.txt` (observed)
-- Modify: `firmware/esp32_s3/components/backend_client/backend_client.c` (observed)
-- Modify: `firmware/esp32_s3/components/backend_client/include/backend_client.h` (observed)
-- Create: `firmware/esp32_s3/components/command_client/command_client.c` (proposed)
-- Create: `firmware/esp32_s3/components/command_client/include/command_client.h` (proposed)
-- Modify: `firmware/esp32_s3/main/app_main.c` (observed)
+**Exit gate:** Security review and cross-language golden vectors pass; no plaintext persistent secret is represented as production-secure.
 
-**Interfaces:**
-- `command_client_poll(command_batch_t *out, int timeout_ms)`
-- `command_client_ack(const command_result_t *result, int timeout_ms)`
-- Signed request headers and canonical signing bytes are defined in `docs/remote-control-protocol-v1.md`.
-- The existing JPEG upload interface remains compatible during v1.
+### Phase 2 — Backend/Gateway authorization and session lifecycle
 
-- [ ] Add golden-vector tests for canonical request bytes and ECDSA signatures, including empty body, JSON body, newline/path encoding, and SHA-256 digest.
-- [ ] Add parser tests for empty queue, two allowed commands, unknown command, malformed JSON, oversized response, expired command, and duplicate command UUID.
-- [ ] Confirm the tests fail before implementation.
-- [ ] Implement bounded HTTPS POST, certificate-bundle validation, signed headers, strict response parsing, and idempotent command dispatch. Use a bounded response buffer and never log credentials/signatures.
-- [ ] Integrate a command task only when cellular and device-identity configuration gates are enabled; preserve safe defaults.
-- [ ] Verify signature vectors match the TypeScript verifier and run `idf.py build`.
-- [ ] Run a board test proving PPP reconnect, SNTP gating, signed poll, and acknowledgement without heap growth.
-- [ ] Commit this independently passing deliverable.
+- [ ] Validate human Supabase access tokens server-side.
+- [ ] Enforce owner-to-device authorization from trusted database state.
+- [ ] Add/verify short-lived viewer and control capabilities.
+- [ ] Revalidate viewer authorization during long-lived WebSocket sessions.
+- [ ] Revoke sessions on user-token expiry, ownership change, device disablement, or key-version change.
+- [ ] Keep service-role credentials server-side and redact secrets from logs.
+- [ ] Add tests for owner A/B isolation, invalid/expired/revoked sessions, capability mismatch, and rate limits.
 
-### Task 3: Supabase command queue and authenticated endpoints
+**Exit gate:** Gateway authorization tests pass; no client or device direct access to privileged Supabase routes is required.
 
-**Files:**
-- Create: the migration file returned by `supabase migration new device_commands` (proposed; use the exact CLI-generated path and timestamp rather than hand-authoring either)
-- Create: `supabase/functions/_shared/device-signature.ts` (proposed)
-- Create: `supabase/functions/enqueue-device-command/index.ts` (proposed)
-- Create: `supabase/functions/device-command-poll/index.ts` (proposed)
-- Create: `supabase/functions/device-command-ack/index.ts` (proposed)
-- Modify: `supabase/functions/ingest-telemetry/index.ts` only in a separately reviewed compatibility migration, not as part of the initial queue change.
+### Phase 3 — Command broker and local safety contract
 
-**Interfaces:**
-- App enqueue endpoint requires user JWT and checks `devices.owner_id == auth.uid()`.
-- Device poll and ack endpoints set `verify_jwt=false` but independently validate ECDSA signature, timestamp, nonce, device state, and command/device relationship.
-- Queue fields, status transitions, idempotency, and expiry are defined in `docs/remote-control-protocol-v1.md`.
+- [ ] Define exact command schemas, unique IDs, per-device sequence, expiry, idempotency, lease, retry, and acknowledgement.
+- [ ] Verify atomic leasing and duplicate-ack behavior.
+- [ ] Start with `get_status` and `capture_snapshot` only.
+- [ ] Confirm firmware validates capability, sequence, expiry, and local safety state before any remote command.
+- [ ] Confirm reconnect never replays expired or acknowledged commands.
+- [ ] Keep local safe-stop and basic control independent of the cloud.
 
-- [ ] Add tests for invalid signature, stale timestamp, duplicate nonce, unknown device, revoked key, wrong owner, unsupported command, malformed payload, and body-size limit.
-- [ ] Add queue tests for atomic claim under concurrent polls, lease timeout, command expiration, duplicate idempotency key, duplicate acknowledgement, and wrong-device acknowledgement.
-- [ ] Confirm the security tests fail against the missing endpoints/schema.
-- [ ] Implement migration with RLS enabled, unique constraints, indexes, a private replay-nonce store, and atomic command leasing. Deny direct client writes to the queue.
-- [ ] Implement app and device endpoints with strict request/response schemas and bounded results. Use service-role access only inside Edge Functions after authorization checks.
-- [ ] Run Deno tests, apply the migration only in an isolated/test database, then run Supabase security/performance checks.
-- [ ] Verify owner A cannot enqueue, poll, inspect, or acknowledge owner B's commands.
-- [ ] Commit this independently passing deliverable.
+**Exit gate:** Backend, firmware host tests, and Android repository tests prove rejection of unknown, malformed, expired, duplicate, or unauthorized commands.
 
-### Task 4: Android remote-control UI and integration
+### Phase 4 — Camera gateway and phone-side recording
 
-**Files:**
-- Modify: `app/src/main/AndroidManifest.xml` (observed)
-- Modify: `app/build.gradle.kts` (observed)
-- Modify: `app/src/main/java/com/rava/assistant/ui/RavaApp.kt` (observed)
-- Modify: `app/src/main/java/com/rava/assistant/MainActivity.kt` (observed)
-- Create: `app/src/main/java/com/rava/assistant/data/DeviceCommandRepository.kt` (proposed)
-- Create: `app/src/main/java/com/rava/assistant/ui/DeviceControlViewModel.kt` (proposed)
+- [ ] Verify ESP32-to-gateway WSS authentication and viewer authorization.
+- [ ] Verify gateway relays frames using bounded memory and does not persist video.
+- [ ] Verify viewer revalidation and stream stop on auth loss.
+- [ ] Implement/verify Android manual recording to phone storage only.
+- [ ] Define final container/muxing behavior, initially targeting a playable MP4 if supported by the Android implementation.
+- [ ] Test interrupted recording, reconnect segmentation, storage exhaustion, and file finalization on a real Android device.
+- [ ] Keep snapshot response transient unless a separate storage policy is explicitly approved.
 
-**Interfaces:**
-- `enqueueCommand(deviceId, commandType, payload, idempotencyKey)`
-- `observeCommand(commandId)`
-- `refreshDeviceStatus(deviceId)`
-- UI exposes only `get_status` and `capture_snapshot` in v1.
+**Exit gate:** A real device stream can be viewed and manually recorded to a playable phone-local file; server storage inspection confirms no permanent video object is created.
 
-- [ ] Add repository/ViewModel tests for signed-out state, non-owner device, offline device, command queued, success, failure, expiry, retry, and duplicate tap/idempotency.
-- [ ] Confirm tests fail before repository/UI integration.
-- [ ] Implement repository calls using the signed-in Supabase session; do not place a service-role key or device credential in the app.
-- [ ] Add status, connection freshness, pending-command, success/failure, and camera-snapshot actions to the existing robot dashboard.
-- [ ] Disable commands while ownership is unverified, the device is offline/stale, or a previous non-idempotent action is pending.
-- [ ] Run `./gradlew testDebugUnitTest` and the existing Android CI build; verify the application ID remains `com.rava.assistant.control.v2` and signing fingerprint is unchanged.
-- [ ] Commit this independently passing deliverable.
+### Phase 5 — Cross-repository verification
 
-## Open decisions that affect rollout
+- [ ] Run backend unit/integration tests.
+- [ ] Run Android unit tests and CI build.
+- [ ] Run ESP-IDF host tests and safe-profile build without changing hardware gates.
+- [ ] Validate exact commit SHAs and workflow conclusions.
+- [ ] Perform a staged test-environment review before proposing any Production migration/deployment.
+- [ ] Prepare a hardware test plan separately; no flash is performed by CI.
 
-- Whether the device will ship with a one-time QR claim credential, or the first claim will require a local BOOT enrollment window. A remote first claim without a pre-issued credential is not secure.
-- Exact ESP32-S3 Secure Boot v2, flash encryption, and NVS encryption state on the supplied board must be verified before production device-key storage is approved.
-- Poll interval, command lifetime, and lease timing are initial engineering recommendations in the protocol document and must be tuned against the SIM/data plan and real-board latency.
-- The current backend source repository and its migration/test conventions must be confirmed before adding the proposed Supabase source files.
+**Exit gate:** Exact-head CI is green across affected repositories, security tests pass, and the remaining physical-board tests are clearly listed.
 
+## Known design blockers
 
-## Security design checkpoint (completed research; implementation blocked on hardware)
+1. **HMAC/hash mismatch:** a SHA-256 hash alone is not the HMAC secret. Select a verifier/storage model before defining device proof.
+2. **Device credential storage:** current board security state is unknown. No eFuse, Secure Boot, Flash Encryption, NVS encryption, or partition changes are allowed in this phase.
+3. **Challenge without SNTP:** use server-side expiry and a one-time nonce; do not require device wall-clock time for the first challenge exchange.
+4. **Short-lived sessions:** device, viewer, and control capabilities must be separate, revocable, and expire.
+5. **Gateway route compatibility:** proposed v1.1.3 paths are not assumed to exist. Audit the backend before implementation.
+6. **Phone-side MP4:** do not call recording complete until a playable file is finalized and verified on a physical Android device.
 
-- ESP32-S3 supports dedicated ECDSA signing for P-256 through mbedTLS when `CONFIG_MBEDTLS_HARDWARE_ECDSA_SIGN` is enabled. It requires the private key in an eFuse key block with purpose `ECDSA_KEY`; this is an irreversible provisioning decision. The separate Digital Signature (DS) peripheral is RSA-based. Do not conflate the two.
-- The two P-256 candidates are therefore: hardware ECDSA signing with a provisioned eFuse key, or software ECDSA with the private key stored in encrypted NVS. The first requires a reviewed eFuse provisioning and recovery process; the second protects at rest but does not make the key non-exportable while firmware is running.
-- ESP-IDF 5.3.2 also documents HMAC-peripheral NVS encryption. It uses an eFuse HMAC key block, so key-block availability, provisioning, and recovery must be reviewed before activation.
-- Secure Boot v2, Flash Encryption release mode, NVS encryption, OTA signing, and recovery must be evaluated as one production lifecycle. Do not change sdkconfig, partitions, bootloader settings, or eFuses as part of this software-only stage.
-- Hardware is currently unavailable. Therefore no actual eFuse report, key generation, QR issuance, device registration, firmware modification, Supabase migration, or deployment is included in this checkpoint.
+## Safety and change policy
 
-### Software verification delivered separately
-- A non-deployed P-256 verifier and tests are being added in `ya015966-stack/Rava_smartbot_agent`, PR #11.
-- Canonical signing bytes bind the device UID, uppercase HTTP method, exact path/query, Unix timestamp, 16-byte nonce, and SHA-256 digest of the exact body bytes.
-- Device-side DER ECDSA signatures are converted to WebCrypto's 64-byte P1363 representation before signature verification.
-- Timestamp-window and nonce-replay behavior are tested. The nonce callback remains an adapter seam; production requires an atomic persistent insert with a unique `(device_id, nonce)` constraint.
-- The helper is not imported into a deployed Edge Function. `register-device` remains fail-closed and `ingest-telemetry` remains unchanged.
-
-### Next hardware-dependent work
-- [ ] Inspect the exact board schematic and read-only eFuse state when the board is physically available.
-- [ ] Decide between eFuse-backed hardware ECDSA signing and encrypted-NVS software P-256; document recovery before provisioning.
-- [ ] Implement a persistent atomic nonce store and connect the verifier to a new device-authenticated endpoint only after the backend migration and authorization tests are reviewed.
-- [ ] Keep production claim and command endpoints disabled until trusted public-key registration and hardware key protection are demonstrated on the actual board.
+Documentation and isolated branch changes are reversible. Keep Production, mainline merges, firmware flashing, hardware security fuses, and persistent database changes outside this plan until separately reviewed and explicitly authorized.
