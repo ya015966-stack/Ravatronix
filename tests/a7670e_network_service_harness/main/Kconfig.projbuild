@@ -1,0 +1,29 @@
+menu "Ravatronix A7670E harness"
+    config RAVA_ENABLE_CELLULAR
+        bool "Compile A7670E cellular service"
+        default n
+        help
+            This harness never starts hardware. Enabling this only compiles
+            the production network-service code in CI.
+
+    config RAVA_MODEM_ELECTRICAL_CONFIRMED
+        bool "CI compile gate for modem electrical configuration"
+        depends on RAVA_ENABLE_CELLULAR
+        default n
+
+    config RAVA_MODEM_APN
+        string "Compile-only APN placeholder"
+        default ""
+
+    config RAVA_MODEM_REGISTRATION_TIMEOUT_MS
+        int "Registration timeout (ms)"
+        range 10000 300000
+        depends on RAVA_ENABLE_CELLULAR
+        default 90000
+
+    config RAVA_MODEM_PPP_IP_TIMEOUT_MS
+        int "PPP IP timeout (ms)"
+        range 10000 300000
+        depends on RAVA_ENABLE_CELLULAR
+        default 90000
+endmenu
