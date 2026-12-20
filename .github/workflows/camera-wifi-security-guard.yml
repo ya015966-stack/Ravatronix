@@ -24,4 +24,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Run camera Wi-Fi quarantine checks
-        run: python3 -m unittest firmware/esp32_s3/tests/host/test_camera_wifi_quarantine.py -v
+        run: python3 -m unittest discover -s firmware/esp32_s3/tests/host -p 'test_camera_wifi_quarantine.py' -v
