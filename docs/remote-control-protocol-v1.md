@@ -1,275 +1,279 @@
-# Ravatronix Remote-Control Protocol v1
+# Ravatronix Gateway Protocol v1.1.3
 
-**Status:** Proposed design; not deployed.  
-**Baseline:** Build10, commit `b9c14efb60896f3d1572556f311afa48488e3f2d`.  
-**Scope:** Secure first ownership claim, cellular device authentication, remote command delivery, acknowledgement, and app-facing status.
+**Status:** Architecture and contract proposal; not deployed or approved for production.  
+**Supersedes:** The direct-to-Supabase topology in protocol v1.  
+**Firmware baseline:** Preserve the known stable firmware and `network_service.c`; do not change the baseline as part of this document revision.  
+**Scope:** Device enrollment/authentication, gateway sessions, Android authorization, remote commands, live camera transport, and failure behavior.
 
-## 1. Goals and non-goals
+## 1. Binding architecture decisions
 
-### Goals
-- A registered Ravatronix device connects outbound to Supabase over HTTPS through A7670E/PPP.
-- The Android app authenticates its human owner with Supabase Auth and requests commands through authenticated Edge Functions.
-- The device polls for commands, executes only an allowlisted command, and reports a result.
-- The owner can reconnect and control the device remotely after initial enrollment without BLE or pressing BOOT.
-- Device identity and owner authorization are distinct. A public hardware identifier is never treated as proof of ownership.
-- Failed authentication, stale requests, replayed requests, expired commands, and unknown command types fail closed.
+1. **Backend/Gateway is the only public Ravatronix application surface.** Supabase remains a private data/auth dependency behind the backend. Do not expose Supabase Edge Function routes as the device or app command API.
+2. **Android is the primary UI.** The Android app authenticates the human with Supabase Auth, then calls the Ravatronix Backend/Gateway using the user's access token. The gateway validates the token and enforces device ownership/capabilities.
+3. **ESP32-S3 communicates only with the Backend/Gateway** over outbound HTTPS and WSS through the A7670E cellular link. It does not call Supabase directly and never receives a Supabase service-role key.
+4. **Supabase is not a public device endpoint.** The backend uses its server-side credentials to access database/auth services after authorization. Service-role credentials stay server-side.
+5. **Hybrid local-first behavior:** local firmware retains basic control, monitoring, and safe-stop behavior. Remote AI and advanced services are online capabilities, not prerequisites for safe local operation.
+6. **Camera privacy:** live frames are relayed to the authenticated phone. Video recording is performed and stored on the phone only. The gateway must not persist video files; any in-memory relay buffers are bounded and short-lived.
+7. No production deployment, database migration, firmware flash, merge, or irreversible hardware-security change is authorized by this document.
 
-### Non-goals for v1
-- Motor, drive, arm, or other actuator commands.
-- Public inbound ports, router port forwarding, or direct phone-to-device connections.
-- Treating BLE bonding, a SIM identity, a device UID, or a Supabase publishable key as device authentication.
-- Replacing the existing Build10 network probe or changing production Edge Functions during this design-only PR.
-
-## 2. System topology
+## 2. Topology and trust boundaries
 
 ```text
-Android app -- user JWT --> Supabase Edge Functions --> command queue (Postgres)
-                                                        ^
-                                                        | device-authenticated HTTPS poll/ack
-                                                        |
-ESP32-S3 -- PPP over A7670E -----------------------------+
+Human
+  |
+  v
+Ravatronix Android app
+  |  Supabase Auth: sign-in / refresh identity token
+  |  HTTPS + user access token
+  v
+Ravatronix Backend / Gateway  <---- HTTPS / WSS ---- ESP32-S3 + A7670E
+  |                                                (outbound cellular only)
+  | server-side authorization, sessions,
+  | command broker, stream relay
+  v
+Supabase Auth + Postgres
+(private backend dependency; never a device endpoint)
 ```
 
-All device traffic is outbound HTTPS. The backend does not open a connection into the cellular network. The app never receives a device private key or service-role key.
+- The gateway is the only public Ravatronix API/WebSocket boundary.
+- The gateway validates user JWTs with Supabase Auth and checks the authoritative device-owner relationship before issuing viewer or control capabilities.
+- Database access is server-side. The client must not submit an owner ID as proof of ownership.
+- The device initiates all network connections. No inbound cellular port, router port-forwarding, or direct phone-to-device connection is required.
+- The Android app may contact Supabase Auth for login/session refresh only. Device operations go through the gateway.
+- The local Web UI is a fallback interface on the local device/network and must use the same authorization and command-safety contract where applicable. It is not a public gateway replacement.
 
-For v1, HTTPS polling is authoritative. Realtime notifications may later be used as an app-side refresh hint, but neither device command delivery nor command correctness depends on Realtime being continuously connected.
+## 2.1 Repository-observed implementation (not a production deployment)
 
-## 3. Device identity and initial ownership claim
+The following source-level state was checked during this review. Some code is on open feature/review branches and must not be mistaken for merged or deployed functionality.
 
-### Device identity
-- `device_uid` is a stable identifier derived from the ESP32 eFuse identity. It is an identifier, not a secret.
-- At first secure provisioning, the device creates an ECDSA P-256 key pair. The private key remains on the device; only the public key is registered with the backend.
-- Store the private key only after the hardware security configuration has been reviewed. Production provisioning requires verified Secure Boot v2 and flash encryption/NVS encryption settings for the selected ESP32-S3 board. Until then, device-key persistence is a development limitation, not a production security guarantee.
-- The backend stores the public key as SubjectPublicKeyInfo DER (base64) and records the algorithm and key version. Never store a device private key in Postgres, app source, CI logs, or GitHub.
+| Area | Observed source behavior | Status / gap |
+|---|---|---|
+| REST snapshot upload | `POST /v1/devices/{device_id}/snapshots`; device bearer token is SHA-256 hashed and compared with `DEVICE_TOKEN_HASHES_JSON`; JPEG is limited to 2 MiB and stored in private S3-compatible object storage | Exists in the Backend REST source. This is a still-image feature, not live-video recording. Retention depends on storage lifecycle configuration. |
+| REST latest snapshot | `GET /v1/devices/{device_id}/snapshots/latest`; returns a short-lived signed object URL | Device-token protected; not yet a complete Android user-facing ownership API. |
+| Device live-camera socket | `WSS /v1/camera/device`; first message contains `device_uid` and a 64-hex-character `device_key`; Gateway hashes the supplied key with SHA-256 and compares it with `public.devices.device_key_hash` | Present in the Gateway implementation branch. This is static bearer authentication over WSS, not HMAC and not a challenge/session protocol. |
+| Phone live-camera socket | `WSS /v1/camera/watch/{device_uid}`; Supabase user access token is sent in the Authorization header; Gateway validates the user and checks `devices.owner_id` | Present in the Gateway implementation branch. Viewer authorization is revalidated every 300 seconds in the PR #4 head. |
+| Live frame relay | Binary JPEG frames up to 98,304 bytes are forwarded in memory; no queue or object-storage write in the live Gateway | One process-local device socket and one viewer per device; one Gateway replica is assumed. |
+| Android preview | `CameraGatewayClient` opens the viewer WSS route with the Supabase access token and validates JPEG markers/size | Source exists on `feat/android-foundation`; README says the services are not yet wired into the main screen. Physical-device integration remains unverified. |
+| Android MP4 recording | `LocalMp4Recorder` uses MediaCodec, MediaMuxer, and MediaStore to write MP4 locally; CameraViewModel feeds received JPEG frames to it | Local recording code exists. A playable file and interruption/reconnect behavior have not yet been verified on the target phone. Session tokens are currently held in memory in the MVP. |
 
-### Claim options
-A remote first claim is possible only when the owner has access to a unique, pre-issued one-time claim credential (for example, a QR label supplied with the device) and the device already has a trusted identity/key. A device UID alone is not sufficient.
+| Firmware camera publisher | The feature branch uses ESP-IDF WebSocket client with `wss://`, certificate bundle validation, and the same `/v1/camera/device` route. It sends the current `device_uid` + `device_key` auth message, then JPEG binary frames after `ready` and viewer `start`. | Code exists on the open camera-stream feature branch; default firmware config keeps cellular/streaming disabled. No physical WSS stream test is claimed. |
+| Firmware credential storage | The USB provisioning component writes the 64-hex-character device key into NVS; `sdkconfig.defaults` does not enable NVS encryption. | Critical production blocker: do not merge/flash/activate this credential path as production-secure until storage, rotation, and recovery are reviewed. No eFuse or encryption configuration is changed here. |
+| Firmware TLS time readiness | `network_service_is_ready()` means PPP has an IP address; it does not mean system time is valid. The optional network-probe task performs SNTP and then an independent UDP/NTP fallback, but the camera stream task does not itself wait for a trusted-time-ready signal. | Cold-boot WSS/TLS may fail certificate validity checks if the system clock is unset. Do not disable certificate validation. Add an explicit trusted-time readiness gate or a separately reviewed time-bootstrap design before relying on WSS after cold boot. |
 
-If no such credential was provisioned, the safe bootstrap is a short local enrollment window opened by the physical BOOT button. BOOT only opens the window; it does not itself authenticate the owner or issue a credential. The Android app must still be signed in, and the device must prove possession of its private key against a server challenge.
+| Device lifecycle status | Live `public.devices.status` constraint permits `unregistered`, `offline`, `online`, and `maintenance`. Current Gateway source rejects only `unregistered`. | Security gap: a device marked `maintenance` can still pass device-key authentication. The Gateway needs an explicit allowlist (`offline` / `online`) and must fail closed for `maintenance` or unknown values. Existing project rows were observed as one `offline` and one `online`; no row contents or credentials were changed. |
 
-The one-time claim credential must be random, single-use, short-lived, stored server-side only as a hash, rate-limited, and excluded from logs. Claim completion binds exactly one device to the authenticated owner. Reclaim/transfer requires a separately authenticated owner-confirmed flow; it must not silently overwrite `owner_id`.
+### Current device-authentication limitation
 
-### QR-first enrollment flow (selected direction)
+The current Gateway implementation sends a reusable device bearer key in the first WebSocket application message, protected in transit by WSS, then verifies its SHA-256 digest against the stored hash. This is not HMAC. The device credential is checked at connection time; the current implementation does not yet issue a short-lived device session or periodically revalidate the device key while the socket remains open. Credential rotation/revocation therefore needs a defined active-socket invalidation path before production use.
 
-The selected product direction is remote first claim using a device-specific QR label. This is a design decision only; no QR credential has been generated and no enrollment endpoint is deployed.
+### Media distinction
 
-#### QR payload and trust boundary
-- The QR contains a versioned enrollment payload with a random, high-entropy, one-time claim secret and a non-secret device identifier. It must not contain a Supabase JWT, service-role key, device private key, reusable device API key, Wi-Fi password, or personal owner data.
-- Treat the claim secret as a bearer credential: anyone who can read the QR may attempt the first claim. The app must require an authenticated Rava account, TLS, explicit confirmation, and rate-limited server validation.
-- Store only a cryptographic hash of the claim secret server-side. Never log the QR payload or claim secret. Do not put the raw secret in analytics, crash reports, clipboard history, or app preferences.
-- The backend's enrollment record must bind the token to the intended device identifier and expected lifecycle state. A public eFuse-derived UID is useful for lookup but is not itself proof of device authenticity.
-- The device must prove possession of its own P-256 private key during enrollment. The backend must not accept a public key merely because the caller supplied a matching UID. Before production, the device identity/key-to-hardware binding must be established by a reviewed provisioning or attestation process; otherwise the QR proves possession of the label, not cryptographic authenticity of the board.
+- **Live video:** transient Gateway relay only; no live frames are persisted by the Gateway.
+- **Recorded video:** Android-side MP4 pipeline writes to phone storage; source implementation exists, physical playback validation remains pending.
+- **Still snapshots:** the separate REST snapshot API currently stores JPEG objects in private S3-compatible storage and returns a signed URL. This existing photo behavior is not the video-recording path. Retention and deletion policy must be confirmed before treating snapshot storage as production-ready.
 
-#### Enrollment sequence
-1. A trusted provisioning step creates a unique random claim secret for one device and registers its hash, device identifier, expiry, and unused state in the backend. The QR label is generated from that device-specific payload and kept with the physical device.
-2. The Android app scans the QR while the user is signed in. It displays the device identifier in a human-readable confirmation screen and sends the secret to the claim Edge Function over HTTPS. The app does not persist the raw secret after the request completes.
-3. The server validates the user's session, token hash, expiry, unused state, rate limits, and device lifecycle state. It issues a short-lived, single-use server challenge bound to the token record, device identifier, and authenticated user.
-4. The device independently obtains the challenge through its outbound cellular HTTPS channel and returns a signature made by its device private key. The server verifies the signature against the device public key established by the trusted provisioning/attestation process.
-5. The server atomically consumes the claim token and binds the device to the authenticated owner. Concurrent claims must result in exactly one winner. A failed or expired attempt does not silently bind or transfer ownership.
-6. The app receives a claim result and thereafter uses ordinary authenticated owner endpoints. The QR secret is never used for routine polling or command authentication.
+The proposed challenge/session routes in section 4 are a future contract and do not describe the current WebSocket routes. They must be reconciled with the existing routes through a staged compatibility plan; do not silently replace the current device handshake.
 
-#### Lifecycle and recovery
-- Claim secrets are single-use, short-lived, high-entropy, rate-limited, and revocable. The exact expiry and retry limits must be set and tested before implementation.
-- A consumed, expired, revoked, or already-bound token cannot be reused. Reprinting/reissuing a label requires an authenticated provisioning procedure that revokes the previous token.
-- Ownership transfer is a separate workflow requiring confirmation by the current owner or a reviewed physical recovery process. Scanning the original QR must not silently transfer an already-claimed device.
-- If trusted device-key provisioning/attestation is not available for the first board, do not pretend QR alone authenticates the ESP32. Keep production claim disabled and use a controlled development enrollment path until the hardware trust chain is verified.
+## 3. Identity, enrollment, and ownership
 
-#### First-board provisioning decision
-The current repository does not yet define a manufacturing/provisioning station or a verified hardware attestation flow. Before implementing the production QR claim endpoint, choose and test how the first board's public key is securely associated with its device identifier. Candidate approaches must be evaluated against the actual ESP32-S3 board, available secure-boot/flash-encryption state, recoverability, and the risk of permanently locking the board. Do not burn eFuses or enable irreversible security settings as part of an unreviewed experiment.
+### Identity is not authentication
 
-## 4. Device request authentication
+- `device_uid` is a stable identifier, not a secret or proof of ownership.
+- SIM identity, IMEI, MAC address, QR contents, and a public chip identifier are not sufficient device authentication on their own.
+- The existing `register-device` function remains fail-closed until a reviewed enrollment flow exists.
+- A device can be bound to one owner at a time. Ownership transfer/recovery is a separate, explicitly authorized workflow; a new claim must never silently overwrite an existing owner.
 
-Device endpoints use `verify_jwt=false` only because the ESP32 does not hold a human Supabase JWT. Each such endpoint must independently verify the device signature before reading or mutating device data. User-facing endpoints keep JWT verification enabled and verify ownership from the authenticated user identity.
+### Enrollment direction
 
-### Signed request headers
-- `x-device-uid`: registered device identifier.
-- `x-device-timestamp`: Unix time in seconds.
-- `x-device-nonce`: fresh random 16-byte nonce, represented as 32 hexadecimal characters.
-- `x-device-signature`: ECDSA P-256/SHA-256 signature, DER encoded and base64 encoded.
+The product direction remains a device-specific QR enrollment label, scanned by a signed-in Android user. The QR may carry a one-time claim credential and a non-secret device identifier; it must never contain a JWT, service-role key, device private key, reusable API token, Wi-Fi password, or personal owner data.
 
-### Canonical signing input
-The device signs this exact UTF-8 byte sequence, with LF separators and no trailing LF:
+The QR proves possession of the label, not by itself the authenticity of the ESP32 board. The backend must also establish that the connecting device is the intended physical device before binding ownership.
 
-```text
-RAVA-DEVICE-REQUEST-V1
-{DEVICE_UID}
-{UPPERCASE_HTTP_METHOD}
-{PATH_AND_QUERY}
-{UNIX_TIMESTAMP_SECONDS}
-{NONCE_HEX_LOWERCASE_32_HEX_CHARS}
-{LOWERCASE_SHA256_HEX_OF_EXACT_BODY_BYTES}
-```
+### Authentication design gate — unresolved
 
-The server verifies the signature against the registered public key, enforces a bounded timestamp window, and rejects a nonce already used by that device. The nonce insert and request authorization must be atomic. Keep nonce records only for the replay-protection retention window, with a unique constraint on (device_id, nonce). If the device clock is not synchronized, it must not issue authenticated control requests; it may retry time synchronization and reconnect.
+The device-authentication primitive is intentionally **not frozen** in v1.1.3.
 
-The server must convert DER ECDSA signatures to the raw representation expected by WebCrypto verification, or use a vetted verifier that accepts DER. Cross-language golden test vectors are required before rollout.
+- A stored SHA-256 hash of a device secret cannot be used as the HMAC key. A verifier holding only `SHA256(secret)` cannot calculate/verify `HMAC(secret, message)`.
+- Do not describe the existing `device_key_hash` as an HMAC key or silently change its meaning.
+- Candidate designs must be evaluated against the actual ESP32-S3 hardware, the current firmware baseline, secret storage/recovery, TLS, replay resistance, rotation, and loss-of-device recovery.
+- Do not require or perform eFuse programming, Secure Boot activation, Flash Encryption activation, NVS encryption activation, partition changes, or bootloader changes in this software/documentation stage.
+- Do not persist a new production private key or reusable secret in plaintext NVS and call the result production-secure.
+- Until a device proof mechanism and its storage/recovery lifecycle are approved and tested, production enrollment and remote control remain disabled. A development-only test identity must be clearly separated from production identity.
 
-No request signature, private key, claim credential, or full authorization header may be written to logs.
+## 4. Device challenge and short-lived session contract
 
-## 5. Command API contract
+The gateway owns the challenge/session lifecycle. The initial exchange must not depend on the device having a correct wall clock or SNTP.
 
-All paths below are proposed Supabase Edge Function routes under `/functions/v1/`.
+### Proposed endpoints (not deployed)
 
-### App: enqueue a command
-`POST /enqueue-device-command`
+| Method and route | Purpose | Authentication |
+|---|---|---|
+| `POST /v1/device/challenge` | Request a one-time challenge for a known device identity | TLS; rate-limited bootstrap request |
+| `POST /v1/device/session` | Submit the challenge response and request a device session | Approved device-proof adapter; not yet selected |
+| `POST /v1/device/heartbeat` | Report bounded device health/capabilities | Short-lived device session |
+| `POST /v1/device/commands/poll` | Lease eligible commands | Short-lived device session |
+| `POST /v1/device/commands/{id}/ack` | Acknowledge command result | Short-lived device session |
+| `POST /v1/camera/session` | Start/authorize a camera stream session | Device session plus viewer authorization |
+| `WSS /v1/camera/stream` | Relay live camera frames | Short-lived stream capability |
 
-- Authentication: Supabase user JWT; `verify_jwt=true`.
-- Request:
-  ```json
-  {
-    "device_id": "UUID",
-    "command_type": "get_status | capture_snapshot",
-    "payload": {},
-    "idempotency_key": "client-generated-unique-string"
-  }
-  ```
-- Authorization: server loads the device and verifies `devices.owner_id == auth.uid()`. Never trust a client-supplied owner ID.
-- Response: `{ "command_id": "UUID", "status": "queued", "expires_at": "ISO-8601" }`.
-- Repeated requests with the same owner and idempotency key return the original command rather than creating duplicate work.
+These paths are a proposed gateway contract, not claims about existing deployed routes. The implementation must reconcile them with the current backend router before coding.
 
-### Device: poll commands
-`POST /device-command-poll`
+### Challenge properties
 
-- Authentication: device signature defined in section 4; `verify_jwt=false`.
-- Request body: `{}`.
-- Server atomically leases eligible queued commands for this device and returns only commands belonging to the authenticated device.
-- Response:
-  ```json
-  {
-    "commands": [
-      {
-        "command_id": "UUID",
-        "command_type": "get_status | capture_snapshot",
-        "payload": {},
-        "expires_at": "ISO-8601"
-      }
-    ]
-  }
-  ```
-- Empty queue returns `{ "commands": [] }`.
-- A command is not returned after expiration. Lease expiry allows recovery after a device disconnects before acknowledging.
+- Generate a cryptographically random, single-use nonce on the server.
+- Bind it to the device identity, challenge ID, intended operation, and server-side expiry.
+- Use a short expiry (initial design target: 60 seconds; tune and test before implementation).
+- Atomically consume the challenge on successful proof. Reject expired, reused, unknown, or mismatched challenges.
+- The device returns the challenge ID/nonce and proof; the gateway checks expiry using server time. The device need not have SNTP for this first exchange.
+- **Important TLS distinction:** server-side challenge expiry removes the need for a device timestamp in the challenge protocol, but it does not remove TLS certificate validity checks. The ESP32 must still establish a trustworthy clock before certificate-validated HTTPS/WSS, or use a separately reviewed bootstrap that preserves certificate verification. Never solve this by disabling TLS certificate validation.
+- Challenge issuance must be rate-limited and must not reveal whether an arbitrary device identifier belongs to another owner.
+- The exact proof bytes, key algorithm, verifier storage, and key-rotation procedure remain an explicit decision gate. No HMAC scheme may be specified until the verifier has the actual HMAC key or a compatible verifier design.
 
-### Device: acknowledge a command
-`POST /device-command-ack`
+### Session properties
 
-- Authentication: device signature defined in section 4; `verify_jwt=false`.
-- Request:
-  ```json
-  {
-    "command_id": "UUID",
-    "status": "succeeded | failed",
-    "result": {},
-    "error_code": null
-  }
-  ```
-- The server verifies that the command belongs to this device and is currently leased/eligible. A repeated identical acknowledgement is idempotent; an acknowledgement from another device is rejected.
-- Response: `{ "accepted": true, "command_id": "UUID", "status": "succeeded" }`.
+- On successful device authentication, issue an opaque, short-lived session credential scoped to one device and a defined capability set.
+- Keep camera-view and command/control capabilities separate. A viewer-only session must not authorize device commands.
+- Session expiry, revocation, key-version change, and device disablement must invalidate the session.
+- The gateway must never return a Supabase service-role credential or internal database credential to a device.
+- Refresh requires renewed device proof; do not extend a session indefinitely merely because a socket remains open.
+- Proposed initial device-session lifetime: 5 minutes, subject to reconnect and data-usage tests.
+
+## 5. Android user authentication and authorization
+
+- Android signs the human in through Supabase Auth and obtains the user's access token.
+- For every gateway operation, the app sends the current user access token over TLS. The gateway validates it with Supabase Auth; it does not trust locally decoded JWT claims alone.
+- The gateway loads the device-owner relationship from its trusted data layer and checks that the authenticated user owns the device.
+- Viewer and control capabilities are issued separately and are short-lived.
+- A WebSocket viewer session must be revalidated during long-lived connections. If the user token expires, is revoked, or ownership/capability is withdrawn, close the viewer session and trigger safe stream cleanup.
+- The app never contains a service-role key, device private key, reusable device secret, or backend administrative credential.
+- Android is the main interface; local Web UI remains a fallback. Both must present consistent device state and respect the same command policy.
+
+## 6. Command contract and safety
 
 ### Initial allowlist
-Only `get_status` and `capture_snapshot` are permitted in v1. Reject unknown command names and unexpected payload shapes. No movement or actuator command is part of this protocol version.
 
-## 6. Queue and database model
+The first remote-control contract is intentionally read-only / low-impact:
 
-Proposed `public.device_commands` fields:
-- `id uuid primary key`
-- `device_id uuid not null references public.devices(id)`
-- `owner_id uuid not null references auth.users(id)`
-- `command_type text not null`
-- `payload jsonb not null default '{}'`
-- `status text not null` constrained to `queued | leased | succeeded | failed | expired`
-- `idempotency_key text not null`
-- `created_at timestamptz not null default now()`
-- `expires_at timestamptz not null`
-- `leased_at timestamptz`
-- `lease_expires_at timestamptz`
-- `completed_at timestamptz`
-- `result jsonb`
-- `error_code text`
+- `get_status`
+- `capture_snapshot`
 
-Add a unique constraint for (owner_id, idempotency_key), indexes for (device_id, status, created_at), and a bounded lease-expiry lookup index. Add a private nonce table with device FK, nonce, timestamp, and unique (device_id, nonce).
+No drive, motor, arm, servo, or other actuator command is part of this protocol version.
 
-RLS must be enabled. App clients do not write command rows directly; only authenticated Edge Functions use the server-side service role after validating the user/device relationship. The service-role key must never be embedded in the Android app or firmware. If the app needs command history, expose it through an owner-scoped authenticated endpoint or a carefully reviewed owner-only RLS policy.
+### Required command fields
 
-Queue claiming must be atomic (one database transaction/RPC or equivalent conditional update) so two concurrent polls cannot lease the same command. Expiration and lease recovery must be deterministic.
+Each command includes:
+- globally unique `command_id`
+- `device_id`
+- `command_type`
+- strictly validated `payload`
+- monotonic per-device `sequence`
+- server-issued `created_at` and `expires_at`
+- owner/capability authorization context
+- idempotency key
 
-## 7. Existing Supabase state and compatibility
+The gateway/queue must enforce atomic leasing, expiry, bounded retries, and idempotent acknowledgement. A duplicate delivery must not cause duplicate side effects. The device rejects unknown command types, malformed or oversized payloads, stale sequence values, expired commands, and commands outside its locally compiled capability allowlist.
 
-Observed project state at design time:
-- Existing tables include `robots`, `devices`, `telemetry`, `device_events`, and `media_assets`; all have RLS enabled.
-- `devices` already contains `device_uid`, `device_key_hash`, and `device_key_issued_at`, but no registered device rows exist.
-- `register-device` v3 intentionally returns 503 until secure provisioning is implemented. Keep it fail-closed.
-- `ingest-telemetry` v3 and `upload-camera-snapshot` v2 currently authenticate using a device key supplied in `x-device-key`. This is a legacy shared-secret transport contract, not the target signed-request contract. Do not silently change either endpoint before a staged migration and device firmware compatibility plan.
-- Firmware `backend_client` currently uploads JPEG snapshots only. It does not yet implement signed JSON requests, command polling, or acknowledgements.
-- Build10 has already demonstrated PPP, DNS, SNTP, TLS certificate validation, and HTTPS success. Cellular is disabled in the default safe profile; enabling it for command traffic requires a separate hardware/firmware test gate.
+### Local safety invariants
 
-## 8. Failure behavior
+- Local safe-stop and basic control remain available without internet.
+- Remote AI may propose actions but cannot bypass firmware validation.
+- Every remote command is checked locally for capability, sequence, expiry, and current safety state.
+- Network loss, invalid session, malformed response, or gateway failure must not be interpreted as permission to act.
+- On viewer/control authorization loss, stop the relevant remote activity and release the control lease.
+- Commands are never replayed after reconnect if expired or already acknowledged.
 
-- Invalid/missing signature, unknown device, duplicate nonce, stale timestamp, or revoked device: reject; do not reveal owner or device secrets.
-- Unsynchronized clock: do not send a signed command request; retry SNTP and report a local diagnostic without logging secrets.
-- No network: retain no unbounded command backlog on the device; reconnect with bounded exponential backoff and jitter.
-- Expired command: do not execute; acknowledge/record as expired where possible.
-- Duplicate delivery: command execution must be idempotent by command UUID. A repeated `capture_snapshot` must not create multiple uploads for one command ID.
-- Server unavailable: keep the device safe and continue local monitoring; never infer a command from a partial response.
-- Unknown command or invalid payload: reject and report a bounded error code.
-- Owner transfer/revocation: stop accepting commands immediately after the backend marks the device revoked or changes its active key version.
+### Queue timing (initial test values only)
 
-## 9. Recommended initial timing
+- Poll interval: begin testing at 10 seconds while online.
+- Backoff: bounded exponential retry with jitter; initial ceilings 20, 40, then 60 seconds.
+- Command lifetime: initial target 5 minutes.
+- Lease lifetime: initial target 30 seconds.
+- Request/response bodies must be bounded; initial command response target below 8 KiB.
 
-These are engineering starting values to validate on the actual cellular plan, not fixed product requirements:
-- Poll every 10 seconds while registered and online.
-- On repeated failures, back off to 20, 40, then 60 seconds with jitter.
-- Command lifetime: 5 minutes.
-- Lease lifetime: 30 seconds, renewed by the next poll if still pending.
-- Timestamp acceptance window: 120 seconds, subject to clock-drift tests.
-- Keep request and response bodies bounded; v1 command responses should remain below 8 KiB.
+These values are engineering hypotheses, not production guarantees. Validate against A7670E reconnect latency, Rightel/mobile data usage, gateway load, and observed heap.
 
-## 10. Verification gates
+## 7. Live camera and phone-only recording
 
-Before any production endpoint or schema rollout:
-1. Cross-language signature golden vectors pass on Android/TypeScript and ESP-IDF/mbedTLS.
-2. Invalid signature, stale timestamp, duplicate nonce, wrong device, wrong owner, revoked key, and malformed body are rejected.
-3. Concurrent poll tests prove one command is leased to at most one active worker.
-4. Duplicate poll and duplicate acknowledgement tests prove idempotency.
-5. Expiration and lease recovery tests pass under simulated disconnects.
-6. RLS and Edge Function authorization tests prove one user cannot enqueue or inspect another owner's device commands.
-7. Device private key is not recoverable from logs, firmware image, public repository, or unencrypted NVS.
-8. Real-board tests verify SNTP, PPP reconnect, TLS validation, bounded heap use, and stable polling on A7670E.
-9. Existing camera upload and telemetry behavior remains compatible until an explicit migration is approved.
+- ESP32 captures OV3660 frames and sends them over an authenticated outbound WSS session to the gateway.
+- Gateway authorizes the viewer and relays frames to the Android app; it does not become a permanent video-storage service.
+- Android is responsible for starting/stopping manual recording and writing the resulting video to phone storage.
+- No permanent video object, server-side recording, or automatic cloud archive is part of the target design.
+- Gateway relay buffers must be bounded, short-lived, and discarded after forwarding or disconnect.
+- Stream access requires a viewer capability; command capability is not implied by camera access.
+- If the viewer token expires or is revoked during a WebSocket session, close the viewer connection and signal the device to stop the stream.
+- Snapshot capture is a discrete command. A snapshot response may be relayed transiently to the phone; persistent server storage is not implied.
+- The final phone-side recording container/format (including MP4 muxing), frame-rate policy, reconnect segmentation, and recovery of interrupted recordings remain to be specified and tested on Android. Do not claim MP4 output is complete until a playable file is produced and validated on-device.
 
-## 11. Rollout sequence
+## 8. Backend and Supabase responsibilities
 
-1. Review and approve this protocol and the hardware key-protection assumptions.
-2. Add database migration and Edge Function tests in a non-production test environment.
-3. Implement device key creation/storage and signed-request verification; keep existing telemetry/snapshot endpoints unchanged.
-4. Add command queue and authenticated app enqueue/history UI.
-5. Add device poll/ack and the two read/camera commands.
-6. Run cross-language, backend, Android, and real-board verification.
-7. Only after explicit review, deploy Edge Functions and apply the production migration.
-8. Enable remote command UI after the device is securely claimed and reports online.
+### Backend/Gateway
 
+- Sole public Ravatronix application API and WSS entry point.
+- Validates Supabase user sessions and device sessions.
+- Enforces ownership, capabilities, rate limits, command schema, session expiry/revocation, and viewer revalidation.
+- Brokers commands and acknowledgements.
+- Relays camera frames with bounded memory; does not persist video.
+- Keeps secrets in server-side environment/secret storage and redacts credentials from logs.
 
+### Supabase
 
-## 12. ESP32-S3 key-storage review (software-only; hardware verification pending)
+- Authenticates human accounts.
+- Stores device ownership, device lifecycle, capabilities/key metadata, command state, and other application records.
+- Is accessed by the backend using server-side credentials only.
+- RLS remains enabled as defense in depth. Client direct writes to privileged command/device tables are denied.
+- Service-role access is never embedded in firmware or APK.
+- Existing `register-device`, telemetry, and snapshot Edge Functions are not silently repurposed or bypassed. Any future migration must be staged, tested, and separately reviewed.
 
-This section records design implications of ESP-IDF v5.3.2 documentation. It does not authorize changing sdkconfig, partition layout, eFuses, bootloader settings, or a physical device.
+## 9. Failure, replay, and revocation behavior
 
-### P-256 protocol compatibility
-- Protocol v1 uses ECDSA P-256/SHA-256. ESP32-S3 supports a dedicated hardware ECDSA signing peripheral for SECP256R1 through mbedTLS when `CONFIG_MBEDTLS_HARDWARE_ECDSA_SIGN` is enabled.
-- Hardware ECDSA signing requires the private key to be provisioned in an eFuse key block with key purpose `ECDSA_KEY`. This is an irreversible provisioning decision and must not be attempted without the exact board, eFuse audit, recovery strategy, and production key ceremony.
-- The separate ESP32-S3 Digital Signature (DS) peripheral is an RSA signer; it is not the ECDSA peripheral. A change to an RSA device-signature profile would require a deliberate protocol and verifier change.
-- A software ECDSA P-256 implementation with the private key persisted in encrypted NVS remains a development candidate. Encryption protects the key at rest, but does not make a software key non-exportable against compromised running firmware or arbitrary code execution. Runtime threat assumptions must be documented and tested.
-- Choose between the ECDSA eFuse signer and encrypted-NVS software key only after hardware inspection. Do not mix the profiles without explicit algorithm and key-version binding.
+- Invalid user token, wrong owner, revoked device, invalid device proof, reused challenge, expired session, or missing capability: reject closed.
+- Challenge replay: reject atomically; do not issue a session.
+- No network: preserve local behavior, use bounded retry/backoff, and do not build an unbounded offline command backlog.
+- Expired command: never execute after reconnect.
+- Duplicate command: use command ID and sequence to guarantee idempotency.
+- Gateway/Supabase unavailable: fail closed for remote actions; local safe behavior continues.
+- Device key/credential rotation: invalidate old sessions and reject old key versions.
+- Ownership transfer: explicit authenticated recovery/confirmation; never silently overwrite owner.
+- Logs may contain request IDs, coarse status, and bounded diagnostics, but never tokens, QR secrets, device proofs, private keys, full authorization headers, or camera frames.
 
-### NVS encryption candidate
-- ESP-IDF v5.3.2 documents an HMAC-peripheral-based NVS encryption scheme for ESP32-S3. The NVS encryption key is derived at runtime from an HMAC key held in an eFuse key block; this scheme can protect NVS without enabling Flash Encryption.
-- This is a candidate for software-key protection at rest, not an approved configuration. It consumes an eFuse key block and requires a provisioning/recovery plan. Do not generate, burn, or program any eFuse key as part of this documentation work.
-- Flash Encryption and Secure Boot v2 remain recommended production layers. Their exact compatibility, bootloader/partition impact, OTA implications, debug/download-mode consequences, and recovery path must be reviewed together before a production profile is selected.
-- NVS encryption does not prevent physical erasure of storage. Recovery must use an owner-authenticated re-enrollment/key-rotation process; it must not expose a backup copy of the device private key.
+## 10. Verification gates before implementation or rollout
 
-### Required decision before implementation
-1. Inspect the exact board schematic and confirm the actual chip/module and available security eFuse state using a read-only report when the board is physically available.
-2. Confirm whether the ECDSA eFuse signer or encrypted-NVS software key is selected; for either choice, review key-block availability, provisioning, and recovery without exposing key material.
-3. Review Secure Boot v2, Flash Encryption release mode, NVS encryption, OTA signing, and recovery as one production lifecycle.
-4. Only after review, implement behind explicit build-time gates and test on a recoverable development board before considering production provisioning.
+1. Confirm the actual backend public routes and current auth/session implementation.
+2. Decide and document the device proof primitive without conflating SHA-256 hashes and HMAC keys.
+3. Define secure storage, provisioning, rotation, revocation, and recovery for device credentials.
+4. Test challenge single-use, expiry, replay rejection, and bootstrap without SNTP.
+5. Test short-lived device sessions, capability separation, expiry, and revocation.
+6. Test Android user-token validation and owner A/B isolation through the gateway.
+7. Test WebSocket viewer revalidation and stream stop on auth loss.
+8. Test atomic command leasing, sequence, expiry, duplicate delivery, and idempotent acknowledgement.
+9. Test bounded camera relay memory and verify no permanent video storage on the server.
+10. Validate phone-side recording by producing a playable file and testing interruption/reconnect behavior.
+11. Run host tests, backend tests, Android tests, and exact-head CI before any merge.
+12. Hardware validation must be separately scheduled. No firmware flash or irreversible hardware-security change is authorized by these documentation gates.
 
-**Current decision:** no hardware security setting is approved for activation; no eFuse state is known; no keypair, QR claim secret, or device registration has been created. The repository's `sdkconfig.defaults` is only a build-default file and cannot establish the state of the physical chip.
+## 11. Explicitly preserved constraints
+
+- Preserve the stable firmware baseline and existing `network_service.c`.
+- Do not change eFuses, Secure Boot, Flash Encryption, NVS encryption, bootloader, or partition layout in this phase.
+- Do not alter the current Supabase Production project, schema, RLS, Edge Functions, or secrets in this documentation-only phase.
+- Do not deploy or activate Railway services.
+- Do not merge this proposal or any other open PR without explicit approval.
+- Keep camera video recording on the phone only.
+- Keep local safe behavior independent of cloud availability.
+
+## 12. Current status and unresolved decisions
+
+| Area | Status |
+|---|---|
+| Gateway as sole public application surface | Agreed architecture |
+| Android Auth via Supabase Auth; device operations via gateway | Agreed architecture |
+| ESP32 HTTPS/WSS to gateway only | Agreed architecture |
+| Supabase private behind backend | Agreed architecture |
+| Phone-only video recording | Agreed product requirement |
+| Device challenge, nonce, short-lived session | Required contract; implementation not verified |
+| HMAC vs hash compatibility | Known issue; must not be papered over |
+| Device secret/key storage and recovery | Unresolved; no production credential issuance |
+| Exact gateway route/schema compatibility | Requires source audit |
+| Camera MP4 recording and interrupted-file recovery | Not yet proven |
+| Production deployment / migration / hardware security | Not authorized or performed |
+
+**Decision:** v1.1.3 is an architecture correction and review baseline only. It does not authorize implementation against guessed routes, production changes, firmware flashing, or irreversible hardware configuration.
