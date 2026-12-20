@@ -1,49 +1,18 @@
-name: Build Ravatronix ESP32-S3 OV3660 camera Wi-Fi
+name: Legacy camera AP security guard (firmware artifact retired)
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - "firmware/esp32_s3/camera_wifi_ap/camera_wifi_ap.ino"
-      - ".github/workflows/build-esp32s3.yml"
 
 permissions:
   contents: read
 
 jobs:
-  build-camera:
+  security-guard:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - name: Run quarantine checks
+        run: python3 -m unittest firmware/esp32_s3/tests/host/test_camera_wifi_quarantine.py -v
 
-      - name: Set up Arduino CLI
-        uses: arduino/setup-arduino-cli@v2
-
-      - name: Configure Arduino CLI
-        run: arduino-cli config init
-
-      - name: Install ESP32 Arduino core
-        run: |
-          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
-          arduino-cli core install esp32:esp32 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
-
-      - name: Compile OV3660 camera and Wi-Fi firmware for ESP32-S3 N16R8
-        run: |
-          mkdir -p build
-          arduino-cli compile \
-            --fqbn "esp32:esp32:esp32s3:FlashMode=qio,FlashSize=16M,PSRAM=opi,PartitionScheme=huge_app,CPUFreq=240" \
-            --output-dir build \
-            firmware/esp32_s3/camera_wifi_ap
-          test -s build/camera_wifi_ap.ino.merged.bin
-          cp build/camera_wifi_ap.ino.merged.bin build/Ravatronix_ESP32S3_N16R8_OV3660_WIFI_merged.bin
-          test -s build/Ravatronix_ESP32S3_N16R8_OV3660_WIFI_merged.bin
-          stat -c '%n %s bytes' build/Ravatronix_ESP32S3_N16R8_OV3660_WIFI_merged.bin
-
-      - name: Upload camera firmware artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Ravatronix-ESP32S3-N16R8-OV3660-WiFi
-          path: build/Ravatronix_ESP32S3_N16R8_OV3660_WIFI_merged.bin
-          if-no-files-found: error
-          retention-days: 14
+# The old unauthenticated HTTP camera AP no longer produces flashable artifacts.
+# Use the cellular -> authenticated gateway -> Android architecture for product work.
