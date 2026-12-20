@@ -1,0 +1,27 @@
+name: Camera Wi-Fi quarantine security guard
+
+on:
+  pull_request:
+    paths:
+      - "firmware/esp32_s3/camera_wifi_ap/**"
+      - "firmware/esp32_s3/tests/host/test_camera_wifi_quarantine.py"
+      - ".github/workflows/camera-wifi-security-guard.yml"
+  push:
+    branches:
+      - "security/quarantine-camera-wifi-ap-2026-12-20"
+    paths:
+      - "firmware/esp32_s3/camera_wifi_ap/**"
+      - "firmware/esp32_s3/tests/host/test_camera_wifi_quarantine.py"
+      - ".github/workflows/camera-wifi-security-guard.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  security-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run camera Wi-Fi quarantine checks
+        run: python3 -m unittest discover -s firmware/esp32_s3/tests/host -p 'test_camera_wifi_quarantine.py' -v

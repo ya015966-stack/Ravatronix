@@ -3,12 +3,32 @@
 #include <WiFi.h>
 #include "esp_http_server.h"
 
+// DEVELOPMENT ONLY — NOT FOR UNTRUSTED NETWORKS.
+
+// This legacy HTTP camera sketch is intentionally unavailable to normal builds.
+// It has no transport encryption or per-route authentication and is not the
+// Ravatronix remote-camera product path.
+#ifndef RAVA_ENABLE_INSECURE_CAMERA_AP
+#error "Legacy camera AP is development-only. Define RAVA_ENABLE_INSECURE_CAMERA_AP explicitly to build."
+#endif
+
+#ifndef RAVA_CAMERA_AP_PASSWORD
+#error "Supply a private RAVA_CAMERA_AP_PASSWORD at build time; never commit it."
+#endif
+
+#ifdef RAVA_PRODUCTION_BUILD
+#error "The legacy unauthenticated HTTP camera AP must never be used in production."
+#endif
+
+static_assert(sizeof(RAVA_CAMERA_AP_PASSWORD) - 1 >= 12,
+              "Development AP password must contain at least 12 characters.");
+
 // Ravatronix ESP32-S3-N16R8 + OV3660
 // Reported FFC pin map: matches Espressif CAMERA_MODEL_ESP32S3_EYE.
 // Verify against the exact board schematic before treating the pin map as hardware-confirmed.
 
 static const char *AP_SSID = "Ravatronix-Camera";
-static const char *AP_PASSWORD = "RavaCam2026"; // Change before using outside a private test.
+static const char *AP_PASSWORD = RAVA_CAMERA_AP_PASSWORD;
 
 #define PWDN_GPIO_NUM  -1
 #define RESET_GPIO_NUM -1
@@ -53,7 +73,6 @@ static esp_err_t capture_handler(httpd_req_t *req) {
 static esp_err_t stream_handler(httpd_req_t *req) {
   esp_err_t result = httpd_resp_set_type(req, "multipart/x-mixed-replace;boundary=ravaframe");
   if (result != ESP_OK) return result;
-  httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
 
   char header[80];
   while (true) {
@@ -90,9 +109,14 @@ static bool startCameraServer() {
   httpd_uri_t stream_uri = { .uri = "/stream", .method = HTTP_GET, .handler = stream_handler, .user_ctx = nullptr };
   httpd_uri_t capture_uri = { .uri = "/capture", .method = HTTP_GET, .handler = capture_handler, .user_ctx = nullptr };
 
-  httpd_register_uri_handler(camera_httpd, &index_uri);
-  httpd_register_uri_handler(camera_httpd, &stream_uri);
-  httpd_register_uri_handler(camera_httpd, &capture_uri);
+  esp_err_t index_result = httpd_register_uri_handler(camera_httpd, &index_uri);
+  esp_err_t stream_result = httpd_register_uri_handler(camera_httpd, &stream_uri);
+  esp_err_t capture_result = httpd_register_uri_handler(camera_httpd, &capture_uri);
+  if (index_result != ESP_OK || stream_result != ESP_OK || capture_result != ESP_OK) {
+    httpd_stop(camera_httpd);
+    camera_httpd = nullptr;
+    return false;
+  }
   return true;
 }
 
@@ -160,7 +184,6 @@ void setup() {
   }
 
   Serial.printf("[RAVA] Wi-Fi: %s\n", AP_SSID);
-  Serial.printf("[RAVA] Password: %s\n", AP_PASSWORD);
   Serial.printf("[RAVA] Open http://%s in your phone browser.\n", WiFi.softAPIP());
 
   if (startCameraServer()) {
