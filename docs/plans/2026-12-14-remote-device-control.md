@@ -37,10 +37,10 @@ Deliver secure remote status, camera viewing, and carefully bounded command hand
 - [x] Record phone-only video recording and no permanent gateway video storage.
 - [x] Record that the device bootstrap must not require SNTP.
 - [x] Record the SHA-256-hash/HMAC incompatibility as an unresolved design gate.
-- [ ] Audit actual backend routes, authentication middleware, device session model, camera WebSocket flow, and Supabase adapter.
-- [ ] Compare actual Android API client/auth flow against the gateway contract.
-- [ ] Compare firmware transport interfaces against the gateway contract without modifying the stable network service.
-- [ ] Publish a route/schema compatibility matrix with verified source paths and tests.
+- [x] Audit the backend REST snapshot routes and Gateway WebSocket routes/authentication in source. Confirmed: `/v1/devices/{device_id}/snapshots`, `/v1/devices/{device_id}/snapshots/latest`, `/v1/camera/device`, and `/v1/camera/watch/{device_uid}`.
+- [x] Inspect the Android camera/auth and local MP4 recorder source. Confirmed: Supabase sign-in, user-token WSS viewer handshake, JPEG frame validation, and local MediaCodec/MediaMuxer MP4 pipeline exist on `feat/android-foundation`; README still marks UI wiring and physical-device validation as pending.
+- [ ] Inspect the exact ESP32 publisher source/branch and confirm its WSS handshake, frame format, and reconnect behavior against the Gateway. Preserve the stable firmware and `network_service.c`.
+- [ ] Publish the final three-repository route/schema compatibility matrix with exact source paths, commit SHAs, and test evidence.
 
 **Exit gate:** No implementation begins until the three repositories agree on exact routes, payloads, authentication, session expiry, and error semantics.
 
